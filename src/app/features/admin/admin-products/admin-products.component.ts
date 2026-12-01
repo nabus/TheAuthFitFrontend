@@ -1,0 +1,339 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { environment } from '../../../../environments/environment';
+import { UploadService } from '../../../core/services/upload.service';
+
+interface AdminProductRow {
+  id: string; sku: string; name: string; isActive: boolean;
+  basePrice: number; discountPrice?: number; brandName?: string; totalStock: number;
+}
+
+interface ImageForm {
+  id?: number;
+  detailUrl?: string; cardUrl?: string; thumbUrl?: string;
+  colorLookupId?: number; uploading?: boolean; error?: string; warning?: string;
+  width?: number; height?: number;
+}
+interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: number; variantSku: string; priceOverride?: number; stockQty: number; reorderLevel: number; }
+
+/**
+ * Add AND edit products - sizes/colors come from master data (lookup values), not free
+ * text. Each uploaded photo is automatically cropped into three purpose-built sizes
+ * (card/detail/thumb - see AdminUploadsController) so every product card in the grid
+ * looks consistent regardless of the source photo's original shape - the admin panel
+ * only ever shows the "thumb" crop as a fast-loading preview here. Each image can
+ * optionally be tagged to a color, which is what lets the storefront product page swap
+ * photos when a shopper clicks a color swatch.
+ */
+@Component({
+  selector: 'tfa-admin-products',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  template: `
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="tfa-display fs-3 mb-0">Products</h1>
+    <button class="btn tfa-btn-accent" (click)="startNew()">
+      {{ showForm && !editingId ? 'Close' : '+ Add product' }}
+    </button>
+  </div>
+
+  @if (showForm) {
+    <div class="tfa-card rounded-3 p-4 mb-4">
+      <h2 class="fs-5 mb-3">{{ editingId ? 'Edit product' : 'New product' }}</h2>
+      <div class="row g-3">
+        <div class="col-md-3"><input class="form-control" placeholder="SKU" [(ngModel)]="form.sku" [disabled]="!!editingId" /></div>
+        <div class="col-md-5"><input class="form-control" placeholder="Product name" [(ngModel)]="form.name" (blur)="autoSlug()" /></div>
+        <div class="col-md-4"><input class="form-control" placeholder="URL slug" [(ngModel)]="form.slug" /></div>
+        <div class="col-md-6">
+          <select class="form-select" [(ngModel)]="form.brandId">
+            <option [ngValue]="undefined">No brand</option>
+            @for (b of brandOptions(); track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small mb-1 d-block">Categories <span class="text-danger">*</span> <span class="text-muted">(select at least one - tag every product with Men/Women/Kids/Unisex/Accessories. Tagging "Unisex" automatically also shows it under Men and Women.)</span></label>
+          <div class="d-flex flex-wrap gap-3">
+            @for (cat of categoryOptions(); track cat.id) {
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" [id]="'cat-' + cat.id"
+                       [checked]="form.categoryIds.includes(cat.id)" (change)="toggleCategory(cat.id)" />
+                <label class="form-check-label" [for]="'cat-' + cat.id">{{ cat.name }}</label>
+              </div>
+            }
+          </div>
+        </div>
+        <div class="col-12"><textarea class="form-control" rows="3" placeholder="Description" [(ngModel)]="form.description"></textarea></div>
+        <div class="col-md-4"><input class="form-control" type="number" placeholder="Base price (₹)" [(ngModel)]="form.basePrice" /></div>
+        <div class="col-md-4"><input class="form-control" type="number" placeholder="Discount price (₹, optional)" [(ngModel)]="form.discountPrice" /></div>
+        <div class="col-md-4"><input class="form-control" type="number" placeholder="GST %" [(ngModel)]="form.gstPercent" /></div>
+      </div>
+
+      <hr class="tfa-stitch-divider" />
+      <h3 class="fs-6">Photos (optionally tag each to a color)</h3>
+      <p class="small text-muted mb-2">
+        Every photo is automatically cropped into the right shape for each spot it appears
+        (product grid, detail page, thumbnails) - upload at least 500x500px, square or
+        portrait works best.
+      </p>
+      <div class="d-flex flex-wrap gap-3 mb-3">
+        @for (img of images; track $index) {
+          <div class="border rounded-3 p-2" style="width: 160px;">
+            @if (img.thumbUrl) {
+              <img [src]="img.thumbUrl" style="width:100%; height:120px; object-fit:cover; border-radius:4px;" class="mb-2" />
+              @if (img.width && img.height) {
+                <p class="small text-muted mb-1">Original: {{ img.width }}&times;{{ img.height }}px</p>
+              }
+              @if (img.warning) {
+                <p class="small text-warning mb-1">{{ img.warning }}</p>
+              }
+            } @else if (img.uploading) {
+              <div class="d-flex align-items-center justify-content-center bg-light rounded-3 mb-2" style="height:120px;">
+                <span class="small text-muted">Uploading &amp; cropping...</span>
+              </div>
+            } @else {
+              <label class="d-flex align-items-center justify-content-center bg-light rounded-3 mb-2 w-100"
+                     style="height:120px; cursor:pointer; border:1px dashed #ccc;">
+                <span class="small text-muted text-center px-2">Click to choose a photo</span>
+                <input type="file" accept="image/png,image/jpeg,image/webp" class="d-none"
+                       (change)="onFileSelected($event, $index)" />
+              </label>
+            }
+            @if (img.error) { <p class="text-danger small mb-1">{{ img.error }}</p> }
+            <select class="form-select form-select-sm mb-2" [(ngModel)]="img.colorLookupId">
+              <option [ngValue]="undefined">No color tag</option>
+              @for (c of colorOptions(); track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }
+            </select>
+            <button class="btn btn-sm btn-outline-danger w-100" (click)="removeImage($index)">Remove</button>
+          </div>
+        }
+      </div>
+      <button class="btn btn-sm tfa-btn-outline mb-3" (click)="addImage()">+ Add photo</button>
+
+      <hr class="tfa-stitch-divider" />
+      <h3 class="fs-6">Variants (size / color / stock)</h3>
+      @for (v of variants; track $index) {
+        <div class="row g-2 mb-2 align-items-center">
+          <div class="col-md-2"><input class="form-control form-control-sm" placeholder="Variant SKU" [(ngModel)]="v.variantSku" /></div>
+          <div class="col-md-2">
+            <select class="form-select form-select-sm" [(ngModel)]="v.sizeLookupId">
+              <option [ngValue]="undefined">Size</option>
+              @for (s of sizeOptions(); track s.id) { <option [ngValue]="s.id">{{ s.label }}</option> }
+            </select>
+          </div>
+          <div class="col-md-2">
+            <select class="form-select form-select-sm" [(ngModel)]="v.colorLookupId">
+              <option [ngValue]="undefined">Color</option>
+              @for (c of colorOptions(); track c.id) { <option [ngValue]="c.id">{{ c.label }}</option> }
+            </select>
+          </div>
+          <div class="col-md-2"><input class="form-control form-control-sm" type="number" placeholder="Stock qty" [(ngModel)]="v.stockQty" /></div>
+          <div class="col-md-2"><input class="form-control form-control-sm" type="number" placeholder="Reorder level" [(ngModel)]="v.reorderLevel" /></div>
+          <div class="col-md-2"><button class="btn btn-sm text-danger" (click)="removeVariant($index)">Remove</button></div>
+        </div>
+      }
+      <button class="btn btn-sm tfa-btn-outline mb-3" (click)="addVariant()">+ Add variant</button>
+
+      @if (saveError()) { <p class="text-danger small">{{ saveError() }}</p> }
+      <div class="d-flex gap-2">
+        <button class="btn tfa-btn-accent" [disabled]="saving() || hasUploadsInFlight()" (click)="save()">
+          {{ saving() ? 'Saving...' : editingId ? 'Save changes' : 'Save product' }}
+        </button>
+        @if (editingId) {
+          <button class="btn tfa-btn-outline" (click)="cancelEdit()">Cancel</button>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="tfa-card rounded-3 p-3">
+    <table class="table mb-0">
+      <thead><tr><th>SKU</th><th>Name</th><th>Brand</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        @for (p of products(); track p.id) {
+          <tr>
+            <td>{{ p.sku }}</td>
+            <td>{{ p.name }}</td>
+            <td>{{ p.brandName || '-' }}</td>
+            <td>&#8377;{{ p.discountPrice || p.basePrice }}</td>
+            <td>{{ p.totalStock }}</td>
+            <td><span class="badge" [class.bg-success]="p.isActive" [class.bg-secondary]="!p.isActive">
+              {{ p.isActive ? 'Active' : 'Inactive' }}
+            </span></td>
+            <td><button class="btn btn-sm tfa-btn-outline" (click)="editProduct(p.id)">Edit</button></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="text-muted">No products yet. Add your first product above.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  `
+})
+export class AdminProductsComponent implements OnInit {
+  private http = inject(HttpClient);
+  private uploadService = inject(UploadService);
+
+  products = signal<AdminProductRow[]>([]);
+  sizeOptions = signal<{ id: number; label: string }[]>([]);
+  colorOptions = signal<{ id: number; label: string; swatchHex?: string }[]>([]);
+  brandOptions = signal<{ id: number; name: string }[]>([]);
+  categoryOptions = signal<{ id: number; name: string }[]>([]);
+
+  showForm = false;
+  editingId: string | null = null;
+  saving = signal(false);
+  saveError = signal('');
+  images: ImageForm[] = [];
+  variants: VariantForm[] = [];
+
+  form = {
+    sku: '', name: '', slug: '', description: '',
+    brandId: undefined as number | undefined, categoryIds: [] as number[],
+    basePrice: 0, discountPrice: undefined as number | undefined, gstPercent: 5
+  };
+
+  ngOnInit(): void {
+    this.loadProducts();
+    this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/types/SIZE/values`).subscribe((r) => this.sizeOptions.set(r));
+    this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/types/COLOR/values`).subscribe((r) =>
+      this.colorOptions.set(r.map((c) => ({ id: c.id, label: c.label, swatchHex: c.swatchHex }))));
+    this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/brands`).subscribe((r) => this.brandOptions.set(r));
+    this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/categories`).subscribe((r) => this.categoryOptions.set(r));
+  }
+
+  loadProducts(): void {
+    this.http.get<AdminProductRow[]>(`${environment.apiBaseUrl}/admin/products`).subscribe((r) => this.products.set(r));
+  }
+
+  startNew(): void {
+    if (this.showForm && !this.editingId) { this.showForm = false; return; }
+    this.resetForm();
+    this.showForm = true;
+  }
+
+  editProduct(id: string): void {
+    this.http.get<any>(`${environment.apiBaseUrl}/admin/products/${id}`).subscribe((p) => {
+      this.editingId = id;
+      this.form = {
+        sku: p.sku, name: p.name, slug: p.slug, description: p.description ?? '',
+        brandId: p.brandId ?? undefined, categoryIds: p.categoryIds ?? [],
+        basePrice: p.basePrice, discountPrice: p.discountPrice ?? undefined, gstPercent: p.gstPercent
+      };
+      this.images = p.images.map((i: any) => ({
+        id: i.id, detailUrl: i.detailUrl, cardUrl: i.cardUrl, thumbUrl: i.thumbUrl,
+        colorLookupId: i.colorLookupId ?? undefined
+      }));
+      this.variants = p.variants.map((v: any) => ({
+        id: v.id, sizeLookupId: v.sizeLookupId ?? undefined, colorLookupId: v.colorLookupId ?? undefined,
+        variantSku: v.variantSku, priceOverride: v.priceOverride ?? undefined,
+        stockQty: v.stockQty, reorderLevel: v.reorderLevel
+      }));
+      this.showForm = true;
+      this.saveError.set('');
+    });
+  }
+
+  cancelEdit(): void {
+    this.resetForm();
+    this.showForm = false;
+  }
+
+  private resetForm(): void {
+    this.editingId = null;
+    this.form = {
+      sku: '', name: '', slug: '', description: '',
+      brandId: undefined, categoryIds: [],
+      basePrice: 0, discountPrice: undefined, gstPercent: 5
+    };
+    this.images = [];
+    this.variants = [];
+  }
+
+  toggleCategory(categoryId: number): void {
+    const idx = this.form.categoryIds.indexOf(categoryId);
+    if (idx >= 0) this.form.categoryIds.splice(idx, 1);
+    else this.form.categoryIds.push(categoryId);
+  }
+
+  autoSlug(): void {
+    if (!this.form.slug && this.form.name) {
+      this.form.slug = this.form.name.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    }
+  }
+
+  addImage(): void { this.images.push({}); }
+  removeImage(index: number): void { this.images.splice(index, 1); }
+  addVariant(): void { this.variants.push({ variantSku: '', stockQty: 0, reorderLevel: 5 }); }
+  removeVariant(index: number): void { this.variants.splice(index, 1); }
+
+  hasUploadsInFlight(): boolean {
+    return this.images.some((i) => i.uploading);
+  }
+
+  onFileSelected(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const img = this.images[index];
+    img.uploading = true;
+    img.error = undefined;
+    img.warning = undefined;
+
+    this.uploadService.uploadProductImage(file).subscribe({
+      next: (res) => {
+        img.uploading = false;
+        img.cardUrl = res.cardUrl;
+        img.detailUrl = res.detailUrl;
+        img.thumbUrl = res.thumbUrl;
+        img.width = res.width;
+        img.height = res.height;
+        img.warning = res.warning;
+      },
+      error: (err) => {
+        img.uploading = false;
+        img.error = err?.error?.message || 'Upload failed - try a smaller image or a different file.';
+        input.value = ''; // allow re-selecting the same file after a rejection
+      }
+    });
+  }
+
+  save(): void {
+    if (!this.form.sku || !this.form.name || !this.form.slug) {
+      this.saveError.set('SKU, name, and slug are required.');
+      return;
+    }
+    if (this.form.categoryIds.length === 0) {
+      this.saveError.set('Select at least one category (Men/Women/Kids/Unisex/Accessories).');
+      return;
+    }
+    this.saving.set(true);
+    this.saveError.set('');
+
+    const payload = {
+      ...this.form,
+      images: this.images
+        .filter((i) => i.detailUrl && i.cardUrl && i.thumbUrl)
+        .map((i) => ({ detailUrl: i.detailUrl, cardUrl: i.cardUrl, thumbUrl: i.thumbUrl, colorLookupId: i.colorLookupId ?? null })),
+      variants: this.variants.map((v) => ({
+        id: v.id ?? null, sizeLookupId: v.sizeLookupId ?? null, colorLookupId: v.colorLookupId ?? null,
+        variantSku: v.variantSku, priceOverride: v.priceOverride ?? null,
+        stockQty: v.stockQty, reorderLevel: v.reorderLevel
+      }))
+    };
+
+    const request = this.editingId
+      ? this.http.put(`${environment.apiBaseUrl}/admin/products/${this.editingId}`, payload)
+      : this.http.post(`${environment.apiBaseUrl}/admin/products`, payload);
+
+    request.subscribe({
+      next: () => { this.saving.set(false); this.showForm = false; this.resetForm(); this.loadProducts(); },
+      error: (err) => {
+        this.saving.set(false);
+        this.saveError.set(err?.error?.message || 'Could not save product. Check required fields.');
+      }
+    });
+  }
+}

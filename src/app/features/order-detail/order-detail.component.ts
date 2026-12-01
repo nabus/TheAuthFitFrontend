@@ -1,0 +1,277 @@
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
+import { CartService } from '../../core/services/cart.service';
+import { environment } from '../../../environments/environment';
+
+declare const Razorpay: any;
+
+interface OrderItem { name: string; size?: string; color?: string; unitPrice: number; quantity: number; lineTotal: number; slug?: string; imageUrl?: string; }
+interface HistoryEntry { status: string; note?: string; createdAt: string; }
+interface OrderDetail {
+  id: string; orderNumber: string; status: string; paymentStatus: string; placedAt: string;
+  subtotal: number; discountAmount: number; shippingFee: number; taxAmount: number; totalAmount: number;
+  courierName?: string; trackingNumber?: string; trackingUrl?: string; shippedAt?: string; deliveredAt?: string;
+  address?: { line1: string; line2?: string; city: string; state: string; pincode: string };
+  items: OrderItem[]; history: HistoryEntry[];
+}
+
+/** Customer-facing order tracking: status timeline, courier/tracking details, items and totals. */
+@Component({
+  selector: 'tfa-order-detail',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  template: `
+  <div class="container py-5" style="max-width: 900px;">
+    <a routerLink="/account" class="text-muted small">&larr; Back to my orders</a>
+
+    @if (loading()) {
+      <p class="mt-4 text-muted">Loading order...</p>
+    } @else if (!order()) {
+      <p class="mt-4 text-danger">We couldn't find this order.</p>
+    } @else {
+      @let o = order()!;
+      <div class="d-flex flex-wrap justify-content-between align-items-start mt-3 mb-4 gap-2">
+        <div>
+          <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">Order {{ o.orderNumber }}</h1>
+          <p class="text-muted mb-0">Placed on {{ o.placedAt | date:'mediumDate' }}</p>
+        </div>
+        @if (o.status === 'PENDING_PAYMENT') {
+          <button class="tp-btn tp-btn-2 py-2 px-4" [disabled]="paying()" (click)="payNow()">
+            {{ paying() ? 'Opening...' : 'Pay now' }}
+          </button>
+        }
+      </div>
+
+      @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
+
+      <!-- Status timeline -->
+      <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+        @if (o.status === 'CANCELLED' || o.status === 'RETURNED') {
+          <div class="alert alert-secondary mb-3 py-2">
+            This order was <strong>{{ o.status === 'CANCELLED' ? 'cancelled' : 'returned' }}</strong>.
+          </div>
+        }
+        <div class="d-flex justify-content-between position-relative" style="gap: 4px;">
+          @for (s of steps(); track s.status; let i = $index) {
+            <div class="text-center flex-fill position-relative" style="min-width: 0;">
+              @if (i > 0) {
+                <div class="position-absolute" style="top:15px; right:50%; width:100%; height:3px; z-index:0;"
+                     [style.background]="s.done ? accent : '#dfe3e8'"></div>
+              }
+              <div class="mx-auto d-flex align-items-center justify-content-center rounded-circle position-relative"
+                   style="width:32px; height:32px; z-index:1; font-size:14px; font-weight:600;"
+                   [style.background]="s.done ? accent : '#fff'"
+                   [style.color]="s.done ? '#fff' : '#9aa3ad'"
+                   [style.border]="s.done ? '2px solid ' + accent : '2px solid #dfe3e8'">
+                @if (s.done) { &#10003; } @else { {{ i + 1 }} }
+              </div>
+              <div class="mt-2 small" [class.fw-semibold]="s.current" [style.color]="s.done ? '#111' : '#9aa3ad'">{{ s.label }}</div>
+              <div class="text-muted" style="font-size:11px;">{{ s.at ? (s.at | date:'d MMM, h:mm a') : '' }}</div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Courier / tracking -->
+      @if (o.courierName || o.trackingNumber) {
+        <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+          <h2 class="fs-5 mb-3">Shipment details</h2>
+          <div class="row g-3">
+            @if (o.courierName) { <div class="col-sm-4"><div class="text-muted small">Courier</div><div class="fw-semibold">{{ o.courierName }}</div></div> }
+            @if (o.trackingNumber) { <div class="col-sm-4"><div class="text-muted small">Tracking number</div><div class="fw-semibold">{{ o.trackingNumber }}</div></div> }
+            @if (o.trackingUrl) {
+              <div class="col-sm-4 d-flex align-items-end">
+                <a [href]="o.trackingUrl" target="_blank" rel="noopener" class="tp-btn tp-btn-border py-2 px-3">Track on courier site</a>
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="rounded-3 p-4" style="border:1px solid var(--tp-border-primary);">
+            <h2 class="fs-5 mb-3">Items</h2>
+            @for (it of o.items; track $index) {
+              <div class="d-flex gap-3 align-items-center py-2" [class.border-top]="$index > 0">
+                <div style="width:64px; height:64px; background:#f3f4f6; border-radius:8px; overflow:hidden; flex-shrink:0;">
+                  @if (it.imageUrl) { <img [src]="it.imageUrl" [alt]="it.name" style="width:100%; height:100%; object-fit:cover;" /> }
+                </div>
+                <div class="flex-fill" style="min-width:0;">
+                  @if (it.slug) { <a [routerLink]="['/product', it.slug]" class="fw-semibold">{{ it.name }}</a> }
+                  @else { <span class="fw-semibold">{{ it.name }}</span> }
+                  @if (it.slug && isPurchased(o.status)) {
+                    <div><a [routerLink]="['/product', it.slug]" class="small"><i class="bi bi-star"></i> Rate this product</a></div>
+                  }
+                  <div class="text-muted small">
+                    {{ variantText(it) }}Qty {{ it.quantity }}
+                  </div>
+                </div>
+                <div class="fw-semibold">&#8377;{{ it.lineTotal | number:'1.2-2' }}</div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+            <h2 class="fs-5 mb-3">Payment summary</h2>
+            <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span>&#8377;{{ o.subtotal | number:'1.2-2' }}</span></div>
+            @if (o.discountAmount > 0) {
+              <div class="d-flex justify-content-between mb-1 text-success"><span>Discount</span><span>-&#8377;{{ o.discountAmount | number:'1.2-2' }}</span></div>
+            }
+            <div class="d-flex justify-content-between mb-1"><span>GST</span><span>&#8377;{{ o.taxAmount | number:'1.2-2' }}</span></div>
+            <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span>{{ o.shippingFee === 0 ? 'Free' : '₹' + o.shippingFee }}</span></div>
+            <hr class="my-2" />
+            <div class="d-flex justify-content-between fw-bold"><span>Total</span><span>&#8377;{{ o.totalAmount | number:'1.2-2' }}</span></div>
+            <div class="text-muted small mt-2">Payment: {{ o.paymentStatus }}</div>
+          </div>
+
+          @if (o.address) {
+            <div class="rounded-3 p-4" style="border:1px solid var(--tp-border-primary);">
+              <h2 class="fs-5 mb-3">Delivering to</h2>
+              <div>{{ o.address.line1 }}</div>
+              @if (o.address.line2) { <div>{{ o.address.line2 }}</div> }
+              <div>{{ o.address.city }}, {{ o.address.state }} - {{ o.address.pincode }}</div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Full activity log -->
+      @if (o.history.length > 0) {
+        <div class="rounded-3 p-4 mt-4" style="border:1px solid var(--tp-border-primary);">
+          <h2 class="fs-5 mb-3">Order activity</h2>
+          @for (h of historyDesc(); track $index) {
+            <div class="d-flex justify-content-between py-1 small">
+              <span><strong>{{ label(h.status) }}</strong>@if (h.note) { <span class="text-muted"> - {{ h.note }}</span> }</span>
+              <span class="text-muted">{{ h.createdAt | date:'d MMM y, h:mm a' }}</span>
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+  `
+})
+export class OrderDetailComponent implements OnInit {
+  private http = inject(HttpClient);
+  private route = inject(ActivatedRoute);
+  private auth = inject(AuthService);
+  private cart = inject(CartService);
+
+  readonly accent = '#0989FF';
+  order = signal<OrderDetail | null>(null);
+  loading = signal(true);
+  paying = signal(false);
+  message = signal('');
+
+  private readonly flow = [
+    { status: 'PENDING_PAYMENT', label: 'Placed' },
+    { status: 'PAID', label: 'Paid' },
+    { status: 'PACKED', label: 'Packed' },
+    { status: 'SHIPPED', label: 'Shipped' },
+    { status: 'DELIVERED', label: 'Delivered' }
+  ];
+
+  steps = computed(() => {
+    const o = this.order();
+    if (!o) return [];
+    // For cancelled/returned orders, progress is whatever the history actually reached.
+    const reached = new Set(o.history.map((h) => h.status));
+    const idxFromStatus = this.flow.findIndex((f) => f.status === o.status);
+    const currentIdx = idxFromStatus >= 0
+      ? idxFromStatus
+      : Math.max(-1, ...this.flow.map((f, i) => (reached.has(f.status) ? i : -1)));
+
+    return this.flow.map((f, i) => {
+      const entries = o.history.filter((h) => h.status === f.status);
+      const at = entries.length ? entries[0].createdAt : (i === 0 ? o.placedAt : undefined);
+      return { status: f.status, label: f.label, done: i <= currentIdx, current: i === currentIdx, at };
+    });
+  });
+
+  historyDesc = computed(() => [...(this.order()?.history ?? [])].reverse());
+
+  /** Only delivered orders can be reviewed (mirrors the backend rule). */
+  isPurchased(status: string): boolean {
+    return status === 'DELIVERED';
+  }
+
+  variantText(it: OrderItem): string {
+    const parts = [it.color, it.size].filter((x) => !!x);
+    return parts.length ? parts.join(' / ') + ' · ' : '';
+  }
+
+  label(status: string): string {
+    const map: Record<string, string> = {
+      PENDING_PAYMENT: 'Order placed', PAID: 'Payment received', PACKED: 'Packed', SHIPPED: 'Shipped',
+      DELIVERED: 'Delivered', CANCELLED: 'Cancelled', RETURNED: 'Returned'
+    };
+    return map[status] ?? status;
+  }
+
+  ngOnInit(): void {
+    this.load();
+    this.loadRazorpayScript();
+  }
+
+  private load(): void {
+    const id = this.route.snapshot.paramMap.get('id');
+    this.http.get<OrderDetail>(`${environment.apiBaseUrl}/orders/${id}`).subscribe({
+      next: (o) => { this.order.set(o); this.loading.set(false); },
+      error: () => { this.order.set(null); this.loading.set(false); }
+    });
+  }
+
+  private loadRazorpayScript(): void {
+    if (document.getElementById('razorpay-checkout-js')) return;
+    const script = document.createElement('script');
+    script.id = 'razorpay-checkout-js';
+    script.src = environment.razorpayCheckoutScriptUrl;
+    document.body.appendChild(script);
+  }
+
+  payNow(): void {
+    const o = this.order();
+    if (!o) return;
+    this.paying.set(true);
+    this.message.set('');
+    this.http.post<any>(`${environment.apiBaseUrl}/orders/${o.id}/pay`, {}).subscribe({
+      next: (r) => {
+        new Razorpay({
+          key: r.razorpayKeyId,
+          amount: Math.round(r.totalAmount * 100),
+          currency: 'INR',
+          name: 'The Auth Fit',
+          description: `Order ${r.orderNumber}`,
+          order_id: r.razorpayOrderId,
+          prefill: { contact: this.auth.currentUser()?.phone, email: this.auth.currentUser()?.email },
+          theme: { color: '#B8863F' },
+          handler: (resp: any) => this.verify(r.orderId, resp),
+          modal: { ondismiss: () => this.paying.set(false) }
+        }).open();
+      },
+      error: (err) => {
+        this.paying.set(false);
+        this.message.set(typeof err?.error === 'string' ? err.error : 'Could not start payment. Please try again.');
+      }
+    });
+  }
+
+  private verify(orderId: string, resp: any): void {
+    this.http.post(`${environment.apiBaseUrl}/orders/verify-payment`, {
+      orderId,
+      razorpayOrderId: resp.razorpay_order_id,
+      razorpayPaymentId: resp.razorpay_payment_id,
+      razorpaySignature: resp.razorpay_signature,
+      sessionId: this.cart.sessionId
+    }).subscribe({
+      next: () => { this.cart.refresh().subscribe(); this.paying.set(false); this.message.set('Payment successful - your order is confirmed.'); this.load(); },
+      error: () => { this.paying.set(false); this.message.set('Payment verification failed. Please contact support.'); }
+    });
+  }
+}

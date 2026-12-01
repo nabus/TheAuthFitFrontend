@@ -1,0 +1,78 @@
+/* ============================================================
+   The Auth Fit (TFA) - global styles
+   Uses the Shofy theme's own compiled stylesheet as-is (assets/css/main.css,
+   plus its bootstrap.css) so fonts, sizes, spacing, and colors match the
+   original theme exactly - no recoloring, no recompilation. The theme's
+   design system emits its colors as CSS custom properties at :root
+   (--tp-common-white, --tp-theme-primary, etc.), which is how any future
+   theming (e.g. a day/night toggle) should hook in, without touching this
+   file's core import.
+   ============================================================ */
+@forward "./assets/css/bootstrap.css";
+@forward "./assets/css/main.css";
+@forward "./assets/css/spacing.css";
+
+/* ============================================================
+   Deliberate, minimal additions beyond the theme itself:
+   1. Spacing between color/size variation buttons - the theme's own
+      .tp-product-details-variation-list sets no gap/margin between its
+      buttons at all. (The size-button styling itself - width/height/border/
+      active state - is the theme's own real .tp-size-variation-btn class,
+      confirmed present in main.css; no custom size styling is needed.)
+   2. Admin-panel utility classes - the admin section is an internal tool,
+      not a themed storefront page, so it keeps its own simple styling
+      rather than reusing the customer-facing theme's component classes.
+   ============================================================ */
+/* ============================================================
+   Deliberate, minimal addition beyond the theme: the theme's own
+   .tp-product-details-variation-list has no gap/margin between its buttons at all
+   (it just renders them as adjacent inline-blocks), so a small consistent spacing rule
+   is added here rather than sprinkling inline margin styles per button.
+   ============================================================ */
+.tp-product-details-variation-list button:not(:last-child) {
+  margin-right: 8px;
+}
+
+/* A light/white color swatch is otherwise invisible against the page background until
+   hovered - the theme only adds a shadow on hover/active, with no border at rest. A
+   subtle always-on border (matching the theme's own size-button border tone) keeps every
+   color visible regardless of how light it is. */
+.tp-product-details-variation-list button span[data-bg-color] {
+  border: 1px solid rgba(1, 15, 28, 0.2);
+  box-sizing: border-box;
+}
+
+.tfa-navbar { background-color: var(--tp-common-black, #010F1C); }
+.tfa-surface, .tfa-card {
+  background-color: #fff;
+  border: 1px solid var(--tp-border-primary, #EAEBED);
+}
+.tfa-card:hover { transform: translateY(-2px); transition: transform .15s ease; }
+.tfa-price { color: var(--tp-theme-primary, #0989FF); font-weight: 600; }
+.tfa-badge-sale { background-color: var(--tp-theme-primary, #0989FF); color: #fff; }
+.tfa-btn-accent {
+  background-color: var(--tp-theme-primary, #0989FF);
+  color: #fff;
+  border: none;
+}
+.tfa-btn-accent:hover {
+  background-color: var(--tp-theme-primary, #0989FF); /* Bootstrap's bare .btn:hover otherwise
+    resets background-color to transparent here, since only .btn-primary (etc.) define the
+    hover-bg variable it reads - that's what made these buttons vanish on hover. */
+  filter: brightness(1.08);
+  color: #fff;
+}
+.tfa-btn-outline {
+  background: transparent;
+  border: 1px solid var(--tp-common-black, #010F1C);
+  color: var(--tp-common-black, #010F1C);
+}
+.tfa-btn-outline:hover { background-color: var(--tp-common-black, #010F1C); color: #fff; }
+.tfa-display { font-family: var(--tp-ff-heading); }
+.tfa-stitch-divider {
+  border: none;
+  height: 1px;
+  background-image: repeating-linear-gradient(90deg, var(--tp-theme-primary, #0989FF) 0 8px, transparent 8px 14px);
+  opacity: .6;
+  margin: 2rem 0;
+}

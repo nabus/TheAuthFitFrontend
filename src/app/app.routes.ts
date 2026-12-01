@@ -1,0 +1,61 @@
+import { Routes } from '@angular/router';
+import { customerAuthGuard, adminAuthGuard } from './core/guards/guards';
+
+export const routes: Routes = [
+  { path: '', loadComponent: () => import('./features/home/home.component').then(m => m.HomeComponent), title: 'The Auth Fit' },
+  { path: 'shop', loadComponent: () => import('./features/shop/shop.component').then(m => m.ShopComponent), title: 'Shop | The Auth Fit' },
+  { path: 'product/:slug', loadComponent: () => import('./features/product-detail/product-detail.component').then(m => m.ProductDetailComponent) },
+  { path: 'cart', loadComponent: () => import('./features/cart/cart.component').then(m => m.CartComponent), title: 'Your Bag | The Auth Fit' },
+  { path: 'login', loadComponent: () => import('./features/login/login.component').then(m => m.LoginComponent), title: 'Sign In | The Auth Fit' },
+  { path: 'signup', loadComponent: () => import('./features/signup/signup.component').then(m => m.SignupComponent), title: 'Create Account | The Auth Fit' },
+  {
+    path: 'checkout', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/checkout/checkout.component').then(m => m.CheckoutComponent), title: 'Checkout | The Auth Fit'
+  },
+  {
+    path: 'account/orders/:id', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/order-detail/order-detail.component').then(m => m.OrderDetailComponent), title: 'Track Order | The Auth Fit'
+  },
+  {
+    path: 'account/profile', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/profile/profile.component').then(m => m.ProfileComponent), title: 'My Profile | The Auth Fit'
+  },
+  {
+    path: 'account/refer', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/refer-earn/refer-earn.component').then(m => m.ReferEarnComponent), title: 'Refer & Earn | The Auth Fit'
+  },
+  {
+    path: 'account', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/account/account.component').then(m => m.AccountComponent), title: 'My Account | The Auth Fit'
+  },
+  {
+    path: 'returns', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/returns/returns.component').then(m => m.ReturnsComponent), title: 'Returns | The Auth Fit'
+  },
+
+  // --- Admin area -----------------------------------------------------------------
+  // Not referenced by any <a routerLink> in the public shell (navbar/footer). Only
+  // reachable by typing the URL directly, per "admin login must not be on the public page".
+  {
+    path: 'secure-admin/login',
+    loadComponent: () => import('./features/admin/admin-login/admin-login.component').then(m => m.AdminLoginComponent)
+  },
+  {
+    path: 'secure-admin',
+    canActivate: [adminAuthGuard],
+    loadComponent: () => import('./features/admin/admin-dashboard/admin-shell.component').then(m => m.AdminShellComponent),
+    children: [
+      { path: '', loadComponent: () => import('./features/admin/admin-dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent) },
+      { path: 'products', loadComponent: () => import('./features/admin/admin-products/admin-products.component').then(m => m.AdminProductsComponent) },
+      { path: 'inventory', loadComponent: () => import('./features/admin/admin-inventory/admin-inventory.component').then(m => m.AdminInventoryComponent) },
+      { path: 'coupons', loadComponent: () => import('./features/admin/admin-coupons/admin-coupons.component').then(m => m.AdminCouponsComponent) },
+      { path: 'orders', loadComponent: () => import('./features/admin/admin-orders/admin-orders.component').then(m => m.AdminOrdersComponent) },
+      { path: 'returns', loadComponent: () => import('./features/admin/admin-returns/admin-returns.component').then(m => m.AdminReturnsComponent) },
+      { path: 'reviews', loadComponent: () => import('./features/admin/admin-reviews/admin-reviews.component').then(m => m.AdminReviewsComponent) },
+      { path: 'referrals', loadComponent: () => import('./features/admin/admin-referrals/admin-referrals.component').then(m => m.AdminReferralsComponent) },
+      { path: 'lookup', loadComponent: () => import('./features/admin/admin-lookup/admin-lookup.component').then(m => m.AdminLookupComponent) }
+    ]
+  },
+
+  { path: '**', loadComponent: () => import('./features/not-found/not-found.component').then(m => m.NotFoundComponent) }
+];

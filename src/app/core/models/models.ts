@@ -1,0 +1,186 @@
+export interface ProductListItem {
+  id: string;
+  name: string;
+  slug: string;
+  primaryImageUrl?: string;
+  price: number;
+  discountPrice?: number;
+  brandName?: string;
+  inStock: boolean;
+  isUnisex: boolean;
+}
+
+export interface ProductImage {
+  detailUrl: string;
+  cardUrl: string;
+  thumbUrl: string;
+  colorLookupId?: number;
+}
+
+export interface ProductVariant {
+  id: string;
+  size?: string;
+  colorLookupId?: number;
+  color?: string;
+  colorHex?: string;
+  price: number;
+  stockQty: number;
+  isActive: boolean;
+}
+
+export interface ProductDetail {
+  id: string;
+  sku: string;
+  name: string;
+  slug: string;
+  description?: string;
+  brandName?: string;
+  categoryNames: string[];
+  isUnisex: boolean;
+  basePrice: number;
+  discountPrice?: number;
+  images: ProductImage[];
+  variants: ProductVariant[];
+}
+
+export interface CartItem {
+  cartItemId: string;
+  variantId: string;
+  productSlug: string;
+  productName: string;
+  size?: string;
+  color?: string;
+  colorLookupId?: number;
+  imageUrl?: string;
+  unitPrice: number;
+  quantity: number;
+  availableStock: number;
+}
+
+export interface CartSummary {
+  cartId: string;
+  items: CartItem[];
+  subtotal: number;
+}
+
+export interface AuthenticatedUser {
+  id: string;
+  phone: string;
+  email?: string;
+  fullName?: string;
+  gender?: string;
+}
+
+export interface Country {
+  id: number;
+  isoCode: string;
+  name: string;
+  dialCode: string;
+  flagEmoji?: string;
+}
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  parentCategoryId?: number;
+  isActive: boolean;
+}
+
+export interface LookupValue {
+  id: number;
+  code: string;
+  label: string;
+  sortOrder: number;
+  isActive: boolean;
+  swatchHex?: string;
+}
+
+export interface ReturnableOrderItem {
+  orderItemId: string;
+  orderId: string;
+  orderNumber: string;
+  productName: string;
+  size?: string;
+  color?: string;
+  lineTotal: number;
+  placedAt: string;
+  alreadyRequested: boolean;
+}
+
+export interface ReturnRequestSummary {
+  id: string;
+  orderNumber: string;
+  productName: string;
+  size?: string;
+  color?: string;
+  reason: string;
+  description?: string;
+  status: string;
+  createdAt: string;
+}
+
+export type ReturnReason =
+  | 'FAULTY'
+  | 'WRONG_ITEM'
+  | 'WRONG_SIZE'
+  | 'NOT_AS_DESCRIBED'
+  | 'CHANGED_MIND'
+  | 'OTHER';
+
+// --- Refer & Earn -----------------------------------------------------------------
+
+export interface ReferralBankDetail {
+  accountHolderName: string;
+  accountNumberMasked: string;
+  ifsc: string;
+}
+
+export interface ReferralOrderRow {
+  id: string;
+  orderNumber: string;
+  placedAt: string;
+  orderDeliveryStatus: string;
+  orderValue: number;
+  commissionRate: number;
+  commissionAmount: number;
+  displayStatus: 'AWAITING_DELIVERY' | 'GRACE_PERIOD' | 'ELIGIBLE' | 'PAID' | 'CANCELLED';
+  eligibleAt?: string;
+  paidAt?: string;
+}
+
+export interface ReferralSummary {
+  code: string;
+  shareUrl: string;
+  bankDetail?: ReferralBankDetail;
+  totalEarned: number;
+  pendingAmount: number;
+  orders: ReferralOrderRow[];
+}
+
+export interface AdminReferralOrderRow {
+  id: string;
+  orderNumber: string;
+  referrerName: string;
+  referrerPhone: string;
+  code: string;
+  buyerName: string;
+  buyerPhone: string;
+  orderValue: number;
+  commissionRate: number;
+  commissionAmount: number;
+  orderDeliveryStatus: string;
+  deliveredAt?: string;
+  eligibleAt?: string;
+  displayStatus: string;
+  needsClawback: boolean;
+  paidAt?: string;
+  payoutReference?: string;
+  createdAt: string;
+}
+
+export interface AdminReferralBankDetail {
+  accountHolderName: string;
+  accountNumber: string;
+  ifsc: string;
+}

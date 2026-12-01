@@ -1,0 +1,105 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient } from '@angular/common/http';
+import { RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import { AuthService } from '../../core/services/auth.service';
+import { environment } from '../../../environments/environment';
+
+interface Profile { id: string; phone: string; fullName?: string; email?: string; gender?: string; }
+
+/** My profile: edit name, email and the optional gender. Phone is shown but can't be changed here. */
+@Component({
+  selector: 'tfa-profile',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+  <div class="container py-5" style="max-width: 560px;">
+    <a routerLink="/account" class="text-muted small">&larr; Back to my account</a>
+    <h1 class="fs-2 mt-3 mb-1" style="font-family: var(--tp-ff-heading);">My profile</h1>
+    <p class="text-muted mb-4">Keep your details up to date - your name appears on orders and deliveries.</p>
+
+    @if (loading()) {
+      <p class="text-muted">Loading...</p>
+    } @else {
+      <div class="mb-3">
+        <label class="form-label">Phone number</label>
+        <input class="form-control" [value]="phone" disabled />
+        <div class="form-text">This is your sign-in number, so it can't be changed here.</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Full name <span class="text-danger">*</span></label>
+        <input class="form-control" [(ngModel)]="fullName" maxlength="200" autocomplete="name" />
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
+        <input class="form-control" type="email" [(ngModel)]="email" maxlength="200" placeholder="you@example.com" autocomplete="email" />
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label">Gender <span class="text-muted small">(optional)</span></label>
+        <select class="form-select" [(ngModel)]="gender">
+          <option value="">Prefer not to say</option>
+          <option value="MALE">Male</option>
+          <option value="FEMALE">Female</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+
+      @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+
+      <button class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving() || fullName.trim().length < 2" (click)="save()">
+        {{ saving() ? 'Saving...' : 'Save changes' }}
+      </button>
+    }
+  </div>
+  `
+})
+export class ProfileComponent implements OnInit {
+  private http = inject(HttpClient);
+  private auth = inject(AuthService);
+  private toastr = inject(ToastrService);
+
+  loading = signal(true);
+  saving = signal(false);
+  error = signal('');
+
+  phone = '';
+  fullName = '';
+  email = '';
+  gender = '';
+
+  ngOnInit(): void {
+    this.http.get<Profile>(`${environment.apiBaseUrl}/account/profile`).subscribe({
+      next: (p) => {
+        this.phone = p.phone;
+        this.fullName = p.fullName ?? '';
+        this.email = p.email ?? '';
+        this.gender = p.gender ?? '';
+        this.loading.set(false);
+      },
+      error: () => { this.loading.set(false); this.error.set('Could not load your profile.'); }
+    });
+  }
+
+  save(): void {
+    this.saving.set(true);
+    this.error.set('');
+    this.http.put<Profile>(`${environment.apiBaseUrl}/account/profile`, {
+      fullName: this.fullName, email: this.email, gender: this.gender
+    }).subscribe({
+      next: (p) => {
+        this.saving.set(false);
+        this.auth.updateUser({ fullName: p.fullName, email: p.email, gender: p.gender });
+        this.toastr.success('Profile updated.');
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.error.set(err?.error?.message ?? 'Could not save your profile. Please try again.');
+      }
+    });
+  }
+}

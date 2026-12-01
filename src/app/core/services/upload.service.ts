@@ -1,0 +1,30 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
+
+export interface UploadResult {
+  cardUrl: string;
+  detailUrl: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  warning?: string;
+}
+
+/**
+ * Uploads a product photo and gets back three purpose-cropped variants (card/detail/
+ * thumb) plus the original dimensions. The backend validates the file is a genuine
+ * image, rejects anything too small to crop sharply, and flags (without blocking) a very
+ * non-square source photo - see AdminUploadsController for the actual rules.
+ */
+@Injectable({ providedIn: 'root' })
+export class UploadService {
+  private http = inject(HttpClient);
+
+  uploadProductImage(file: File): Observable<UploadResult> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<UploadResult>(`${environment.apiBaseUrl}/admin/uploads/product-image`, formData);
+  }
+}

@@ -1,0 +1,68 @@
+import { Injectable, computed, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, tap } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthenticatedUser } from '../models/models';
+
+export interface AuthResult { token: string; expiresAt: string; user: AuthenticatedUser; }
+
+/**
+ * Phone-first OTP auth: send-otp (SMS via MSG91/DLT) -> verify-otp -> login. Used by both the
+ * Login page (phone only, existing accounts) and Signup page (phone + name + optional
+ * email, new accounts) - both call the same three endpoints below.
+ */
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly tokenKey = 'tfa-customer-token';
+  private readonly userKey = 'tfa-customer-user';
+
+  readonly currentUser = signal<AuthenticatedUser | null>(this.readStoredUser());
+  readonly isLoggedIn = computed(() => !!this.currentUser());
+
+  constructor(private http: HttpClient) {}
+
+  sendOtp(phone: string, purpose: 'LOGIN' = 'LOGIN'): Observable<unknown> {
+    return this.http.post(`${environment.apiBaseUrl}/auth/send-otp`, { target: phone, channel: 'SMS', purpose });
+  }
+
+  /** On success the API returns verificationToken - proof this phone passed OTP, required by login(). */
+  verifyOtp(phone: string, purpose: string, code: string): Observable<{ verified: boolean; verificationToken: string }> {
+    return this.http.post<{ verified: boolean; verificationToken: string }>(`${environment.apiBaseUrl}/auth/verify-otp`, { target: phone, purpose, code });
+  }
+
+  login(phone: string, verificationToken: string, email?: string, fullName?: string): Observable<AuthResult> {
+    return this.http.post<AuthResult>(
+      `${environment.apiBaseUrl}/auth/login`, { phone, verificationToken, email, fullName }
+    ).pipe(tap((res) => this.storeSession(res)));
+  }
+
+  private storeSession(res: AuthResult): void {
+    localStorage.setItem(this.tokenKey, res.token);
+    localStorage.setItem(this.userKey, JSON.stringify(res.user));
+    this.currentUser.set(res.user);
+  }
+
+  /** Keeps the signed-in user (navbar, My account) in step after they edit their profile. */
+  updateUser(patch: Partial<AuthenticatedUser>): void {
+    const current = this.currentUser();
+    if (!current) return;
+    const next = { ...current, ...patch };
+    localStorage.setItem(this.userKey, JSON.stringify(next));
+    this.currentUser.set(next);
+  }
+
+  logout(): void {
+    localStorage.removeItem(this.tokenKey);
+    localStorage.removeItem(this.userKey);
+    this.currentUser.set(null);
+  }
+
+  getToken(): string | null {
+    return localStorage.getItem(this.tokenKey);
+  }
+
+  private readStoredUser(): AuthenticatedUser | null {
+    const raw = localStorage.getItem(this.userKey);
+    return raw ? JSON.parse(raw) : null;
+  }
+}
