@@ -15,12 +15,12 @@ interface ApplyCouponResponse { valid: boolean; message?: string; discountAmount
     imports: [CommonModule, FormsModule, RouterLink],
     template: `
   <div class="container py-5">
-    <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Your bag</h1>
+    <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Your cart</h1>
 
     @if (!cart.summary() || cart.summary()!.items.length === 0) {
       <div class="text-center py-5">
-        <i class="bi bi-bag fs-1 text-muted"></i>
-        <p class="text-muted mt-2">Your bag is empty.</p>
+        <i class="bi bi-cart3 fs-1 text-muted"></i>
+        <p class="text-muted mt-2">Your cart is empty.</p>
         <a routerLink="/shop" class="tp-btn tp-btn-2">Continue shopping</a>
       </div>
     } @else {

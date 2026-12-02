@@ -56,12 +56,12 @@ import { SearchSuggestions } from '../../../core/models/models';
                 <div class="tp-header-bottom-right d-flex align-items-center justify-content-end pl-30">
                   <div class="tp-header-action d-flex align-items-center ml-30">
                     <div class="tp-header-action-item">
-                      <button type="button" class="tp-header-action-btn tfa-search-toggle tfa-tip" (click)="toggleSearch()" aria-label="Search" data-tip="Search">
+                      <button type="button" class="tp-header-action-btn tfa-search-toggle" (click)="toggleSearch()" aria-label="Search">
                         <i class="bi bi-search"></i>
                       </button>
                     </div>
                     <div class="tp-header-action-item">
-                      <a [routerLink]="auth.isLoggedIn() ? '/account/wishlist' : '/login'" class="tp-header-action-btn tfa-tip" aria-label="Wishlist" data-tip="Wishlist">
+                      <a [routerLink]="auth.isLoggedIn() ? '/account/wishlist' : '/login'" class="tp-header-action-btn" aria-label="Wishlist">
                         <i class="bi bi-heart fs-5"></i>
                         @if (wishlist.count() > 0) {
                           <span class="tp-header-action-badge">{{ wishlist.count() }}</span>
@@ -69,7 +69,7 @@ import { SearchSuggestions } from '../../../core/models/models';
                       </a>
                     </div>
                     <div class="tp-header-action-item">
-                      <a routerLink="/cart" class="tp-header-action-btn tfa-tip" aria-label="Cart" data-tip="Cart">
+                      <a routerLink="/cart" class="tp-header-action-btn" aria-label="Cart">
                         <i class="bi bi-cart3 fs-5"></i>
                         @if (cart.itemCount() > 0) {
                           <span class="tp-header-action-badge">{{ cart.itemCount() }}</span>
