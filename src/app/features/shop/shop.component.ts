@@ -34,7 +34,7 @@ const CATEGORIES = [
     <div class="tfa-filters-trigger">
       <button type="button" class="tfa-filters-btn" data-bs-toggle="offcanvas" data-bs-target="#tfaShopFilters" aria-controls="tfaShopFilters">
         <i class="bi bi-sliders"></i> Filters
-        @if (category() || hasActiveFilters()) { <span class="tfa-filters-dot"></span> }
+        @if (hasActiveFilters()) { <span class="tfa-filters-dot"></span> }
       </button>
     </div>
 
