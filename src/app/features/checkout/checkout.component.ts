@@ -358,7 +358,7 @@ export class CheckoutComponent implements OnInit {
       // Refreshes the real cart's badge even after a Buy Now purchase - that cart was never
       // touched by this checkout, so this just re-syncs the navbar to what's still actually
       // sitting in it (nothing related to the Buy Now session needs clearing here).
-      next: () => { this.cart.refresh().subscribe(); this.placing.set(false); this.router.navigate(['/'], { queryParams: { orderConfirmed: 1 } }); },
+      next: () => { this.cart.refresh().subscribe(); this.placing.set(false); this.router.navigate(['/account/orders', orderId]); },
       error: () => { this.placing.set(false); this.error.set('Payment verification failed. Please contact support.'); }
     });
   }
