@@ -3,6 +3,11 @@ export interface ProductListItem {
   name: string;
   slug: string;
   primaryImageUrl?: string;
+  /** Which color the primaryImageUrl itself is tagged with on the backend - pass this
+   * through to the product detail page as ?color= so it opens on the same color the
+   * card was showing, instead of defaulting to whichever color is first among the
+   * product's variants. */
+  primaryColorLookupId?: number;
   price: number;
   discountPrice?: number;
   brandName?: string;

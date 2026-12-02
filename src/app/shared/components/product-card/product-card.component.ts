@@ -16,7 +16,9 @@ import { WishlistService } from '../../../core/services/wishlist.service';
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-  <a [routerLink]="['/product', product.slug]" class="tfa-pc">
+  <a [routerLink]="['/product', product.slug]"
+     [queryParams]="product.primaryColorLookupId != null ? { color: product.primaryColorLookupId } : {}"
+     class="tfa-pc">
     <div class="tfa-pc-media">
       <img [src]="product.primaryImageUrl || placeholderImg" [alt]="product.name" />
       <button type="button" class="tfa-pc-wish tfa-tip" [class.tfa-pc-wish-active]="saved()"
