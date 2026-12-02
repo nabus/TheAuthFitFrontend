@@ -28,10 +28,10 @@ import { environment } from '../../../../environments/environment';
           </div>
         </div>
 
-        <div #strip class="d-flex gap-3"
+        <div #strip class="d-flex gap-3 tfa-related-strip"
              style="overflow-x:auto; scroll-snap-type:x mandatory; scroll-behavior:smooth; padding-bottom:8px; -webkit-overflow-scrolling:touch;">
           @for (p of items(); track p.id) {
-            <div style="flex:0 0 240px; max-width:240px; scroll-snap-align:start;">
+            <div class="tfa-related-card" style="scroll-snap-align:start;">
               <tfa-product-card [product]="p"></tfa-product-card>
             </div>
           }
@@ -39,7 +39,26 @@ import { environment } from '../../../../environments/environment';
       </div>
     </section>
   }
-  `
+  `,
+  styles: [`
+    /* Matches "New arrivals" on the home page, which uses a 2-per-row Bootstrap grid
+       (col-6) on mobile rather than this strip's fixed desktop card width - without this,
+       every card here rendered at the same 240px width on phones too, making each one
+       look oversized next to the smaller home page cards. */
+    .tfa-related-card {
+      flex: 0 0 240px;
+      max-width: 240px;
+    }
+    @media (max-width: 575.98px) {
+      .tfa-related-card {
+        flex: 0 0 44%;
+        max-width: 44%;
+      }
+      .tfa-related-strip {
+        gap: 0.75rem !important;
+      }
+    }
+  `]
 })
 export class RelatedProductsComponent {
   slug = input.required<string>();
