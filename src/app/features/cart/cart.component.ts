@@ -70,7 +70,7 @@ interface ApplyCouponResponse { valid: boolean; message?: string; discountAmount
               </div>
             }
             <div class="d-flex justify-content-between mb-3">
-              <span class="text-muted">Shipping</span><span>{{ cart.summary()!.subtotal >= 999 ? 'Free' : '₹79' }}</span>
+              <span class="text-muted">Shipping</span><span class="text-success">Free</span>
             </div>
             <hr class="tfa-stitch-divider" />
             <div class="d-flex justify-content-between fw-bold fs-5 mb-4">
@@ -102,11 +102,12 @@ export class CartComponent implements OnInit {
     couponValid = signal(false);
     discount = signal(0);
 
+    // Shipping is always free, and product prices already include GST - so the estimate here
+    // is simply subtotal minus discount, matching OrdersController.ComputePricing on the backend.
     estimatedTotal = computed(() => {
         const summary = this.cart.summary();
         if (!summary) return 0;
-        const shipping = summary.subtotal >= 999 ? 0 : 79;
-        return Math.max(0, summary.subtotal - this.discount() + shipping);
+        return Math.max(0, summary.subtotal - this.discount());
     });
 
     ngOnInit(): void { this.cart.refresh().subscribe(); }

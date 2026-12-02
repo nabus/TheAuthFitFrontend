@@ -147,11 +147,11 @@ interface OrderDetail {
           <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
             <h2 class="fs-5 mb-3">Payment summary</h2>
             <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span>&#8377;{{ o.subtotal | number:'1.2-2' }}</span></div>
+            <div class="text-muted small mb-1">(Inclusive of GST: &#8377;{{ o.taxAmount | number:'1.2-2' }})</div>
             @if (o.discountAmount > 0) {
               <div class="d-flex justify-content-between mb-1 text-success"><span>Discount</span><span>-&#8377;{{ o.discountAmount | number:'1.2-2' }}</span></div>
             }
-            <div class="d-flex justify-content-between mb-1"><span>GST</span><span>&#8377;{{ o.taxAmount | number:'1.2-2' }}</span></div>
-            <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span>{{ o.shippingFee === 0 ? 'Free' : '₹' + o.shippingFee }}</span></div>
+            <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span class="text-success">Free</span></div>
             <hr class="my-2" />
             <div class="d-flex justify-content-between fw-bold"><span>Total</span><span>&#8377;{{ o.totalAmount | number:'1.2-2' }}</span></div>
             <div class="text-muted small mt-2">Payment: {{ o.paymentStatus }}</div>

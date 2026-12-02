@@ -124,12 +124,12 @@ interface SavedAddress {
         }
         <div style="display:grid; grid-template-columns: 1fr auto; row-gap: 0.4rem; column-gap: 1rem;">
           <span>Subtotal</span><span class="text-end">&#8377;{{ q.subtotal | number:'1.2-2' }}</span>
+          <span class="small text-muted" style="grid-column: 1 / -1;">(Inclusive of GST: &#8377;{{ q.tax | number:'1.2-2' }})</span>
           @if (q.discount > 0) {
             <span class="text-success">{{ q.firstOrderApplied ? 'First order offer (' + q.firstOrderPercent + '%)' : 'Discount' }}</span>
             <span class="text-end text-success">-&#8377;{{ q.discount | number:'1.2-2' }}</span>
           }
-          <span>GST (5%)</span><span class="text-end">&#8377;{{ q.tax | number:'1.2-2' }}</span>
-          <span>Shipping</span><span class="text-end">{{ q.shipping === 0 ? 'Free' : '₹' + q.shipping }}</span>
+          <span>Shipping</span><span class="text-end text-success">Free</span>
           <hr class="my-2" style="grid-column: 1 / -1;" />
           <span class="fw-bold">Total</span><span class="text-end fw-bold">&#8377;{{ q.total | number:'1.2-2' }}</span>
         </div>

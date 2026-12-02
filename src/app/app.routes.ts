@@ -72,6 +72,7 @@ export const routes: Routes = [
       { path: 'inventory', loadComponent: () => import('./features/admin/admin-inventory/admin-inventory.component').then(m => m.AdminInventoryComponent) },
       { path: 'coupons', loadComponent: () => import('./features/admin/admin-coupons/admin-coupons.component').then(m => m.AdminCouponsComponent) },
       { path: 'orders', loadComponent: () => import('./features/admin/admin-orders/admin-orders.component').then(m => m.AdminOrdersComponent) },
+      { path: 'users', loadComponent: () => import('./features/admin/admin-users/admin-users.component').then(m => m.AdminUsersComponent) },
       { path: 'returns', loadComponent: () => import('./features/admin/admin-returns/admin-returns.component').then(m => m.AdminReturnsComponent) },
       { path: 'reviews', loadComponent: () => import('./features/admin/admin-reviews/admin-reviews.component').then(m => m.AdminReviewsComponent) },
       { path: 'referrals', loadComponent: () => import('./features/admin/admin-referrals/admin-referrals.component').then(m => m.AdminReferralsComponent) },
