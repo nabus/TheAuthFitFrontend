@@ -16,23 +16,29 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
   standalone: true,
   imports: [CommonModule, RouterLink],
   template: `
-  <div class="container py-5">
+  <div class="container tfa-account py-5">
     @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
-    <div class="d-flex justify-content-between align-items-start mb-4">
+    <div class="tfa-account-head">
       <div>
         <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">My account</h1>
         <p class="text-muted mb-0">{{ auth.currentUser()?.fullName || 'Welcome back' }} · {{ auth.currentUser()?.phone }}</p>
       </div>
-      <div class="d-flex gap-2">
-        <a routerLink="/account/profile" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);">Edit profile</a>
-        <a routerLink="/account/refer" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);">Refer & earn</a>
-        <a routerLink="/returns" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);">Request a return</a>
-        <button class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="logout()">Sign out</button>
+      <button class="btn btn-sm tfa-account-btn tfa-signout-mobile" (click)="logout()">
+        <i class="bi bi-box-arrow-right"></i> Sign out
+      </button>
+      <div class="tfa-account-actions">
+        <a routerLink="/account/profile" class="btn btn-sm tfa-account-btn">Edit profile</a>
+        <a routerLink="/account/wishlist" class="btn btn-sm tfa-account-btn">My wishlist</a>
+        <a routerLink="/account/refer" class="btn btn-sm tfa-account-btn">Refer & earn</a>
+        <a routerLink="/returns" class="btn btn-sm tfa-account-btn">Request a return</a>
+        <button class="btn btn-sm tfa-account-btn tfa-signout-desktop" (click)="logout()">
+          <i class="bi bi-box-arrow-right"></i> Sign out
+        </button>
       </div>
     </div>
 
     <h2 class="fs-5 mb-3">Order history</h2>
-    <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
+    <div class="rounded-3 p-3 d-none d-md-block" style="border:1px solid var(--tp-border-primary);">
       <table class="table mb-0">
         <thead><tr><th>Order #</th><th>Total</th><th>Status</th><th>Payment</th><th>Placed</th><th></th></tr></thead>
         <tbody>
@@ -59,6 +65,36 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
       </table>
     </div>
 
+    <div class="d-md-none">
+      @if (orders().length === 0) {
+        <p class="text-muted">No orders yet.</p>
+      } @else {
+        <div class="tfa-order-list">
+          @for (o of orders(); track o.id) {
+            <div class="tfa-order-card">
+              <div class="tfa-order-card-top">
+                <a [routerLink]="['/account/orders', o.id]" class="tfa-order-number">{{ o.orderNumber }}</a>
+                <span class="tfa-order-date">{{ o.placedAt | date:'mediumDate' }}</span>
+              </div>
+              <div class="tfa-order-card-rows">
+                <div class="tfa-order-row"><span>Total</span><span class="fw-semibold">&#8377;{{ o.totalAmount }}</span></div>
+                <div class="tfa-order-row"><span>Status</span><span>{{ o.status }}</span></div>
+                <div class="tfa-order-row"><span>Payment</span><span>{{ o.paymentStatus }}</span></div>
+              </div>
+              <div class="tfa-order-card-actions">
+                <a [routerLink]="['/account/orders', o.id]" class="tp-btn tp-btn-border py-1 px-3">Track order</a>
+                @if (o.status === 'PENDING_PAYMENT') {
+                  <button class="tp-btn tp-btn-2 py-1 px-3" [disabled]="payingId() === o.id" (click)="payNow(o)">
+                    {{ payingId() === o.id ? 'Opening...' : 'Pay now' }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+
     <h2 class="fs-5 mb-3 mt-5">Saved addresses</h2>
     <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
       @if (addresses().length === 0) {
@@ -79,7 +115,65 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
       <p class="small text-muted mt-2 mb-0">{{ addresses().length }} / {{ maxAddresses }} saved. New addresses are added at checkout.</p>
     </div>
   </div>
-  `
+  `,
+  styles: [`
+    .tfa-account-head {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+    .tfa-account-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tfa-account-btn { border: 1px solid var(--tp-border-primary); white-space: nowrap; }
+    .tfa-account-btn i { margin-right: 0.3rem; font-size: 0.9em; }
+    .tfa-signout-mobile { display: none; }
+
+    .tfa-order-list { display: flex; flex-direction: column; gap: 0.75rem; }
+    .tfa-order-card {
+      border: 1px solid var(--tfa-line, #D9D3C5);
+      border-radius: 6px;
+      padding: 0.9rem 1rem;
+    }
+    .tfa-order-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.6rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--tfa-line, #D9D3C5);
+    }
+    .tfa-order-number { font-weight: 600; font-size: 0.95rem; }
+    .tfa-order-date { font-size: 0.8rem; color: #8a8980; }
+    .tfa-order-card-rows { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.8rem; }
+    .tfa-order-row { display: flex; justify-content: space-between; font-size: 0.88rem; }
+    .tfa-order-row span:first-child { color: #8a8980; }
+    .tfa-order-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .tfa-order-card-actions > * { flex: 1; text-align: center; }
+
+    @media (max-width: 575px) {
+      .tfa-account { padding-top: 1.75rem !important; }
+      .tfa-account-head { flex-direction: column; gap: 1rem; margin-bottom: 2rem; padding-right: 95px; }
+      .tfa-account-head h1 { font-size: 1.6rem; }
+      .tfa-signout-mobile {
+        display: inline-flex;
+        position: absolute;
+        top: 0;
+        right: 0;
+        font-size: 0.82rem;
+        padding: 0.4rem 0.75rem;
+      }
+      .tfa-signout-desktop { display: none; }
+      .tfa-account-actions {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 0.25rem;
+        margin: 0 -1px;
+      }
+      .tfa-account-btn { font-size: 0.82rem; padding: 0.4rem 0.75rem; }
+    }
+  `]
 })
 export class AccountComponent implements OnInit {
   auth = inject(AuthService);

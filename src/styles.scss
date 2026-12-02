@@ -76,3 +76,128 @@
   opacity: .6;
   margin: 2rem 0;
 }
+
+/* ============================================================
+   Palette + typography retheme (Dec 2026)
+   A deliberate move away from the theme's stock "SaaS blue" and default
+   font stack: a warm stone/ink base with a single moss-green accent, and
+   one typeface (Instrument Sans, loaded in index.html) used throughout at
+   varying weights instead of mixing families. Overriding the theme's own
+   --tp-* custom properties here means every component that already reads
+   them (navbar background, price text, buttons, badges) re-themes
+   automatically with no per-component color changes needed.
+   ============================================================ */
+:root {
+  --tfa-ink: #1C1B17;
+  --tfa-paper: #FFFFFF;
+  --tfa-canvas: #F3F1EB;
+  --tfa-moss: #4A5A3F;
+  --tfa-moss-light: #74876A;
+  --tfa-line: #D9D3C5;
+
+  --tp-theme-primary: var(--tfa-moss);
+  --tp-common-black: var(--tfa-ink);
+  --tp-common-white: #fff;
+  --tp-border-primary: var(--tfa-line);
+  --tp-ff-heading: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --tp-ff-body: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  font-family: var(--tp-ff-body);
+  background-color: var(--tfa-paper);
+  color: var(--tfa-ink);
+}
+
+h1, h2, h3, h4, h5, h6,
+.tp-slider-title-2, .tp-banner-title-2, .tp-section-title-2, .tp-product-title-2 {
+  font-family: var(--tp-ff-heading);
+  letter-spacing: -0.01em;
+}
+
+/* ============================================================
+   Shimmer/skeleton loading placeholders - shared across every page that loads product
+   data (shop grid, home sections, product detail, admin products table) so the layout
+   holds its real shape while fetching instead of flashing blank or showing bare "Loading..."
+   text. Apply .tfa-skeleton to any block that should shimmer; its own width/height/shape
+   come from the caller (inline style or a local class), this only supplies the animation.
+   ============================================================ */
+.tfa-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--tfa-canvas, #EFEBE2);
+}
+.tfa-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: tfa-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes tfa-shimmer {
+  100% { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tfa-skeleton::after { animation: none; }
+}
+
+/* ============================================================
+   Tooltip: a small styled callout that replaces the plain
+   browser-native `title` tooltip (no custom styling, slow to
+   appear, inconsistent across browsers). Apply `.tfa-tip` plus
+   `data-tip="..."` to any element; it fades/slides in to the
+   LEFT of the element with a small arrow, which keeps it clear
+   of the viewport edge for buttons sitting in a corner (e.g. a
+   wishlist heart pinned to the top-right of a card or image).
+   Works on hover and keyboard focus, and respects
+   prefers-reduced-motion.
+   ============================================================ */
+.tfa-tip {
+  position: relative;
+}
+.tfa-tip::after,
+.tfa-tip::before {
+  position: absolute;
+  top: 50%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .15s ease, transform .15s ease;
+  pointer-events: none;
+  z-index: 20;
+}
+.tfa-tip::after {
+  content: attr(data-tip);
+  right: calc(100% + 10px);
+  transform: translateY(-50%) translateX(4px);
+  background: var(--tfa-ink, #1C1B17);
+  color: var(--tfa-paper, #fff);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.tfa-tip::before {
+  content: '';
+  right: calc(100% + 4px);
+  transform: translateY(-50%) translateX(4px);
+  border: 5px solid transparent;
+  border-left-color: var(--tfa-ink, #1C1B17);
+}
+.tfa-tip:hover::after,
+.tfa-tip:focus-visible::after,
+.tfa-tip:hover::before,
+.tfa-tip:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tfa-tip::after,
+  .tfa-tip::before {
+    transition: none;
+  }
+}

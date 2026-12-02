@@ -1,8 +1,10 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, tap } from 'rxjs';
+import { Observable, tap, catchError, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthenticatedUser } from '../models/models';
+import { CartService } from './cart.service';
+import { WishlistService } from './wishlist.service';
 
 export interface AuthResult { token: string; expiresAt: string; user: AuthenticatedUser; }
 
@@ -19,7 +21,7 @@ export class AuthService {
   readonly currentUser = signal<AuthenticatedUser | null>(this.readStoredUser());
   readonly isLoggedIn = computed(() => !!this.currentUser());
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private cart: CartService, private wishlist: WishlistService) {}
 
   sendOtp(phone: string, purpose: 'LOGIN' = 'LOGIN'): Observable<unknown> {
     return this.http.post(`${environment.apiBaseUrl}/auth/send-otp`, { target: phone, channel: 'SMS', purpose });
@@ -40,6 +42,10 @@ export class AuthService {
     localStorage.setItem(this.tokenKey, res.token);
     localStorage.setItem(this.userKey, JSON.stringify(res.user));
     this.currentUser.set(res.user);
+
+    // Attach this session's anonymous cart to the now-known user (see CartService.link) so an
+    // abandoned cart can later be emailed. Swallow any failure - it must never block login.
+    this.cart.link().pipe(catchError(() => of(null))).subscribe();
   }
 
   /** Keeps the signed-in user (navbar, My account) in step after they edit their profile. */
@@ -55,6 +61,7 @@ export class AuthService {
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
     this.currentUser.set(null);
+    this.wishlist.clear();
   }
 
   getToken(): string | null {

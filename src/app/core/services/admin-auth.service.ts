@@ -18,6 +18,14 @@ export class AdminAuthService {
   readonly currentAdmin = signal<AdminUser | null>(this.readStoredAdmin());
   readonly isLoggedIn = computed(() => !!this.currentAdmin());
 
+  /** Mirrors the backend's "AdminManage" policy (SUPERADMIN/ADMIN) - a SUPPORT-role admin can
+   * view every screen but shouldn't see buttons for actions the API would 403 on anyway
+   * (create/edit/delete products, coupons, stock adjustments, referral payouts). */
+  readonly isManager = computed(() => {
+    const role = this.currentAdmin()?.role;
+    return role === 'SUPERADMIN' || role === 'ADMIN';
+  });
+
   constructor(private http: HttpClient) {}
 
   login(username: string, password: string): Observable<{ token: string; expiresAt: string; user: AdminUser }> {

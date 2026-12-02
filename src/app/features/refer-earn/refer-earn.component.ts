@@ -2,7 +2,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { ReferralSummary } from '../../core/models/models';
 
@@ -15,15 +14,12 @@ import { ReferralSummary } from '../../core/models/models';
 @Component({
   selector: 'tfa-refer-earn',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   template: `
   <div class="container py-5" style="max-width: 760px;">
-    <div class="d-flex justify-content-between align-items-start mb-4">
-      <div>
-        <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">Refer & earn</h1>
-        <p class="text-muted mb-0">Share your code. Earn 5% commission on orders over &#8377;1,000 - once the order's delivered and the return window closes.</p>
-      </div>
-      <a routerLink="/account" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);">Back to account</a>
+    <div class="mb-4">
+      <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">Refer & earn</h1>
+      <p class="text-muted mb-0">Share your code. Earn 5% commission on orders over &#8377;1,000 - once the order's delivered and the return window closes.</p>
     </div>
 
     @if (loading()) {

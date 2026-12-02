@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
+import { WishlistService } from '../../core/services/wishlist.service';
 import { PhoneInputComponent } from '../../shared/components/phone-input/phone-input.component';
 
 type Step = 'DETAILS' | 'VERIFY';
@@ -59,6 +60,7 @@ export class SignupComponent {
   private router = inject(Router);
   private http = inject(HttpClient);
   private toastr = inject(ToastrService);
+  private wishlist = inject(WishlistService);
 
   step = signal<Step>('DETAILS');
   sending = signal(false);
@@ -84,6 +86,7 @@ export class SignupComponent {
         if (!res.verified) { this.error.set('Invalid or expired code.'); return; }
         this.auth.login(this.phone, res.verificationToken, this.email || undefined, this.fullName).subscribe({
           next: () => {
+            this.wishlist.loadIds();
             this.announceFirstOrderOffer();
             this.router.navigateByUrl('/');
           },

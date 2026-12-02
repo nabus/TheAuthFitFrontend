@@ -31,8 +31,11 @@ interface SavedAddress {
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-  <div class="container py-5" style="max-width: 640px;">
+  <div class="container py-5" style="max-width: 1040px;">
     <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Checkout</h1>
+
+    <div class="row g-4">
+    <div class="col-lg-7">
 
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
       <h2 class="fs-5 mb-3">Shipping address</h2>
@@ -61,7 +64,31 @@ interface SavedAddress {
           <div class="col-12"><input class="form-control" placeholder="Address line 2 (optional)" [(ngModel)]="address.line2" /></div>
           <div class="col-md-4"><input class="form-control" placeholder="City" [(ngModel)]="address.city" /></div>
           <div class="col-md-4"><input class="form-control" placeholder="State" [(ngModel)]="address.state" /></div>
-          <div class="col-md-4"><input class="form-control" placeholder="Pincode" [(ngModel)]="address.pincode" /></div>
+          <div class="col-md-4">
+            <input class="form-control" placeholder="Pincode" inputmode="numeric" maxlength="6"
+                   [ngModel]="address.pincode" (ngModelChange)="onPincodeChange($event)" />
+            @if (pincodeChecking()) {
+              <p class="small text-muted mt-1 mb-0">Checking delivery...</p>
+            }
+            @if (pincodeError(); as err) {
+              <p class="small text-danger mt-1 mb-0">{{ err }}</p>
+            }
+            @if (pincodeResult(); as r) {
+              @if (r.pincode === address.pincode) {
+                @if (r.serviceable) {
+                  <p class="small text-success mt-1 mb-0">
+                    <i class="bi bi-check-circle-fill"></i> Deliverable
+                    @if (locationLabel(r); as loc) { ({{ loc }}) }
+                    @if (r.estimatedDelivery) { &middot; {{ r.estimatedDelivery }} }
+                  </p>
+                } @else {
+                  <p class="small text-danger mt-1 mb-0">
+                    <i class="bi bi-x-circle-fill"></i> Sorry, we don't deliver here yet.
+                  </p>
+                }
+              }
+            }
+          </div>
         </div>
         @if (savedAddresses().length > 0) {
           <button type="button" class="btn btn-sm btn-link px-0 mt-2" (click)="cancelNewAddress()">Cancel - choose a saved address instead</button>
@@ -85,17 +112,27 @@ interface SavedAddress {
       <p class="text-muted small mb-0">You'll choose UPI, card, netbanking, or wallet on the next screen via Razorpay's secure checkout.</p>
     </div>
 
+    </div>
+    <div class="col-lg-5">
+    <div class="position-sticky" style="top: 1.5rem;">
+
     @if (quote(); as q) {
       <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
         <h2 class="fs-5 mb-3">Order summary</h2>
-        <div class="d-flex justify-content-between mb-1"><span>Subtotal</span><span>&#8377;{{ q.subtotal | number:'1.2-2' }}</span></div>
-        @if (q.discount > 0) {
-          <div class="d-flex justify-content-between mb-1 text-success"><span>{{ q.firstOrderApplied ? 'First order offer (' + q.firstOrderPercent + '%)' : 'Discount' }}</span><span>-&#8377;{{ q.discount | number:'1.2-2' }}</span></div>
+        @if (buyNowSessionId) {
+          <p class="small text-muted mb-3">Buying this item now - the rest of your cart isn't included and stays untouched.</p>
         }
-        <div class="d-flex justify-content-between mb-1"><span>GST (5%)</span><span>&#8377;{{ q.tax | number:'1.2-2' }}</span></div>
-        <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span>{{ q.shipping === 0 ? 'Free' : '₹' + q.shipping }}</span></div>
-        <hr class="my-2" />
-        <div class="d-flex justify-content-between fw-bold"><span>Total</span><span>&#8377;{{ q.total | number:'1.2-2' }}</span></div>
+        <div style="display:grid; grid-template-columns: 1fr auto; row-gap: 0.4rem; column-gap: 1rem;">
+          <span>Subtotal</span><span class="text-end">&#8377;{{ q.subtotal | number:'1.2-2' }}</span>
+          @if (q.discount > 0) {
+            <span class="text-success">{{ q.firstOrderApplied ? 'First order offer (' + q.firstOrderPercent + '%)' : 'Discount' }}</span>
+            <span class="text-end text-success">-&#8377;{{ q.discount | number:'1.2-2' }}</span>
+          }
+          <span>GST (5%)</span><span class="text-end">&#8377;{{ q.tax | number:'1.2-2' }}</span>
+          <span>Shipping</span><span class="text-end">{{ q.shipping === 0 ? 'Free' : '₹' + q.shipping }}</span>
+          <hr class="my-2" style="grid-column: 1 / -1;" />
+          <span class="fw-bold">Total</span><span class="text-end fw-bold">&#8377;{{ q.total | number:'1.2-2' }}</span>
+        </div>
       </div>
     }
 
@@ -104,6 +141,10 @@ interface SavedAddress {
     <button class="tp-btn tp-btn-2 w-100 py-3" [disabled]="placing() || !addressComplete()" (click)="placeOrder()">
       {{ placing() ? 'Processing...' : 'Pay ₹' + (quote()?.total ?? cart.summary()?.subtotal ?? 0 | number:'1.2-2') }}
     </button>
+
+    </div>
+    </div>
+    </div>
   </div>
   `
 })
@@ -121,26 +162,63 @@ export class CheckoutComponent implements OnInit {
   referralCode: string | null = null;
   quote = signal<{ subtotal: number; discount: number; shipping: number; tax: number; total: number; firstOrderApplied?: boolean; firstOrderPercent?: number } | null>(null);
 
+  // Buy Now (product-detail's buyNow()) passes its own throwaway cart session here instead
+  // of letting checkout default to the shopper's real cart.sessionId - see sessionId below.
+  buyNowSessionId: string | null = null;
+
   address = { label: 'Home', line1: '', line2: '', city: '', state: '', pincode: '', country: 'India' };
   savedAddresses = signal<SavedAddress[]>([]);
   selectedAddressId = signal<string | null>(null);
   showNewAddressForm = signal(false);
   readonly maxAddresses = 5;
 
+  // ---------- Pincode check (new address form) ----------
+  // Same serviceability lookup as the product detail page's "Check delivery" box
+  // (LookupController.PincodeServiceability), fired the moment a 6-digit pincode is typed.
+  // Here it also auto-fills City/State from the lookup's location data, and - unlike the
+  // product page, which is informational only - a definite "not serviceable" result blocks
+  // the Pay button via addressComplete(), since there's no point placing an order Shiprocket
+  // can't actually deliver.
+  pincodeChecking = signal(false);
+  pincodeError = signal<string | null>(null);
+  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null } | null>(null);
+
+  /** The cart session this whole checkout operates against: the Buy Now throwaway session
+   * when the page was reached that way, otherwise the shopper's real persisted cart. Every
+   * API call below goes through this rather than cart.sessionId directly, so a Buy Now
+   * checkout is isolated end to end - the quote, the order, and the payment verification
+   * all key off the one-item session, never the real cart. */
+  get sessionId(): string {
+    return this.buyNowSessionId ?? this.cart.sessionId;
+  }
+
   addressComplete(): boolean {
     if (!this.showNewAddressForm() && this.selectedAddressId()) return true;
-    return this.showNewAddressForm() && !!(this.address.line1 && this.address.city && this.address.state && this.address.pincode);
+    const filledIn = this.showNewAddressForm() && !!(this.address.line1 && this.address.city && this.address.state && this.address.pincode);
+    if (!filledIn) return false;
+
+    // Only blocks on a definite "no" for the pincode currently in the box - a check still in
+    // flight, one that errored out, or a stale result for a pincode the shopper has since
+    // edited all still let them proceed, so this never holds up checkout on a slow/failed
+    // lookup, only on Shiprocket actually saying it can't deliver there.
+    const r = this.pincodeResult();
+    if (r && r.pincode === this.address.pincode && !r.serviceable) return false;
+    return true;
   }
 
   ngOnInit(): void {
+    // Refreshes the real cart's own badge/summary (navbar etc.) - unrelated to which session
+    // this checkout itself will act on, and left alone even in Buy Now mode since the real
+    // cart isn't involved in that purchase at all.
     this.cart.refresh().subscribe();
     this.loadSavedAddresses();
+    this.buyNowSessionId = this.route.snapshot.queryParamMap.get('buyNowSession');
     // Pre-fill the referral box with whatever code was captured off a ?ref= link in the
     // last 7 days; the shopper can still clear or overwrite it before paying.
     this.referralCode = this.referral.getStoredCode();
     this.couponCode = this.route.snapshot.queryParamMap.get('coupon');
     const q = this.couponCode ? `?coupon=${encodeURIComponent(this.couponCode)}` : '';
-    this.http.get<any>(`${environment.apiBaseUrl}/orders/quote/${this.cart.sessionId}${q}`).subscribe({
+    this.http.get<any>(`${environment.apiBaseUrl}/orders/quote/${this.sessionId}${q}`).subscribe({
       next: (r) => this.quote.set(r),
       error: (err) => this.error.set(typeof err?.error === 'string' ? err.error : '')
     });
@@ -179,8 +257,47 @@ export class CheckoutComponent implements OnInit {
 
   cancelNewAddress(): void {
     this.showNewAddressForm.set(false);
+    this.pincodeResult.set(null);
+    this.pincodeError.set(null);
     const preferred = this.savedAddresses().find((a) => a.isDefault) ?? this.savedAddresses()[0];
     if (preferred) this.selectedAddressId.set(preferred.id);
+  }
+
+  onPincodeChange(value: string): void {
+    const digitsOnly = (value || '').replace(/\D/g, '').slice(0, 6);
+    this.address.pincode = digitsOnly;
+    this.pincodeError.set(null);
+    if (digitsOnly.length === 6) {
+      this.checkPincode(digitsOnly);
+    } else {
+      this.pincodeResult.set(null);
+    }
+  }
+
+  private checkPincode(pincode: string): void {
+    this.pincodeChecking.set(true);
+    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null }>(
+      `${environment.apiBaseUrl}/lookup/pincode-serviceability`, { params: { pincode } }
+    ).subscribe({
+      next: (r) => {
+        this.pincodeChecking.set(false);
+        this.pincodeResult.set({ pincode, ...r });
+        // Auto-fills City/State so the shopper doesn't have to type them - independent of
+        // whether Shiprocket can actually deliver there, since these come from a separate
+        // postal lookup (see PincodeLookupService) and are real either way.
+        if (r.city) this.address.city = r.city;
+        if (r.state) this.address.state = r.state;
+      },
+      error: (err) => {
+        this.pincodeChecking.set(false);
+        this.pincodeError.set(err?.error?.message ?? 'Could not check delivery for this pincode right now.');
+      }
+    });
+  }
+
+  locationLabel(r: { city: string | null; state: string | null }): string {
+    if (r.city && r.state) return `${r.city}, ${r.state}`;
+    return r.city || r.state || '';
   }
 
   placeOrder(): void {
@@ -189,7 +306,7 @@ export class CheckoutComponent implements OnInit {
 
     const proceed = (addressId: string) => {
       this.http.post<CreateOrderResponse>(
-        `${environment.apiBaseUrl}/orders/checkout/${this.cart.sessionId}`,
+        `${environment.apiBaseUrl}/orders/checkout/${this.sessionId}`,
         { addressId, couponCode: this.couponCode, paymentMethod: 'RAZORPAY', referralCode: this.referralCode?.trim() || null }
       ).subscribe({
         next: (order) => this.launchRazorpay(order),
@@ -236,8 +353,11 @@ export class CheckoutComponent implements OnInit {
       razorpayOrderId: response.razorpay_order_id,
       razorpayPaymentId: response.razorpay_payment_id,
       razorpaySignature: response.razorpay_signature,
-      sessionId: this.cart.sessionId
+      sessionId: this.sessionId
     }).subscribe({
+      // Refreshes the real cart's badge even after a Buy Now purchase - that cart was never
+      // touched by this checkout, so this just re-syncs the navbar to what's still actually
+      // sitting in it (nothing related to the Buy Now session needs clearing here).
       next: () => { this.cart.refresh().subscribe(); this.placing.set(false); this.router.navigate(['/'], { queryParams: { orderConfirmed: 1 } }); },
       error: () => { this.placing.set(false); this.error.set('Payment verification failed. Please contact support.'); }
     });

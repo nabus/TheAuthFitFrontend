@@ -121,6 +121,46 @@ All wrapped in `AdminShellComponent`, which renders the sidebar nav.
 - **`auth.interceptor.ts`** — attaches the right JWT (customer or admin, based on context) to
   outgoing API requests
 
+## Brand / logo
+
+The "AF" mark used across the site (favicon, header, social) — spec below so it can be
+reproduced consistently in Figma, print, or anywhere outside this codebase.
+
+**Mark**
+- Two parallel diagonal bars, straight-edged (not curved), offset like a slash cut — meant
+  to read as fabric cut "on the bias," a real tailoring term, rather than an abstract shape.
+- Drawn as solid polygons (not strokes), on a 70×70 unit canvas.
+- Left/main bar: Ink `#1C1B17`
+- Right/accent bar: Moss `#4A5A3F` (the site's existing accent color, same as
+  `--tfa-moss` in `src/styles.scss`)
+
+**Wordmark**
+- Text: `AF`
+- Font: **Instrument Sans** (Google Font — same typeface used sitewide; already loaded via
+  `src/index.html`)
+- Weight: **800**
+- Size: 28px on the 70-unit-tall mark canvas (scale proportionally for other sizes)
+- Letter-spacing: 2px
+- Color: Ink `#1C1B17` (light backgrounds) / White `#FFFFFF` (dark backgrounds)
+- Baseline-aligned with the bottom edge of the mark; sits close against the mark's second
+  bar with a small fixed gap (not flush)
+
+**Color variants**
+- Black/ink — for light or paper backgrounds (`--tfa-paper`, `#F7F5F0`/`#FFFFFF`)
+- White — for dark backgrounds (e.g. `--tfa-ink`, `#1C1B17`); the accent bar is rendered at
+  72% white opacity rather than full moss green, so the two-bar structure still reads as two
+  distinct shapes instead of flattening into one block on a dark backdrop
+
+**Files** (vector SVG, transparent background, scales to any size):
+- `af-horizontal-black.svg` — mark + "AF", ink colorway, for light backgrounds
+- `af-horizontal-white.svg` — mark + "AF", white colorway, for dark backgrounds
+- `icon.svg` — mark alone, for favicon/app icon use
+- `lockup-stacked.svg` — mark above wordmark, for hang-tags/social avatars
+
+These aren't checked into this repo yet (they were generated and sent directly as files) —
+drop them under e.g. `src/assets/brand/` if/when they're wired into the actual site
+(navbar, favicon, etc.).
+
 ## Deployment notes
 
 Not yet deployed. Planned: build (`npm run build`) and host the static output on Render

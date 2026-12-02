@@ -1,10 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { CommonModule, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
-import { ProductListItem } from '../../core/models/models';
-import { ProductCardComponent } from '../../shared/components/product-card/product-card.component';
+import { ProductListItem, ProductFilterOptions } from '../../core/models/models';
+import { ProductCardComponent, ProductCardSkeletonComponent } from '../../shared/components/product-card/product-card.component';
 
 const CATEGORIES = [
   { slug: 'men', label: 'Men' },
@@ -15,105 +15,264 @@ const CATEGORIES = [
 ];
 
 /**
- * Rebuilt from the theme's real shop-area component (tp-shop-area, tp-shop-sidebar,
- * tp-shop-widget, tp-shop-main-wrapper, tp-shop-top, etc.) so fonts/spacing match the
- * Shofy demo. Price-range and popular-brands widgets from the original demo are left out
- * of this pass (they need brand data / a range-slider dependency we haven't wired up
- * yet) - category and in-stock filters use the real widget classes and are fully live
- * against the API.
+ * Quieter than the stock Shofy shop page: plain text filters (no boxed widget chrome),
+ * a thin active-state underline instead of a filled pill, and the same minimal product
+ * card used on the home page. Still a sidebar + grid structure - that part of the layout
+ * is standard, functional e-commerce UX rather than a stylistic choice worth changing.
+ *
+ * Search is also reachable from the header's search icon (navbar.component.ts), which
+ * routes here with a ?search= query param - read alongside ?category= on init.
  */
 @Component({
   selector: 'tfa-shop',
   standalone: true,
-  imports: [CommonModule, FormsModule, ProductCardComponent],
+  imports: [CommonModule, FormsModule, NgTemplateOutlet, ProductCardComponent, ProductCardSkeletonComponent],
   template: `
-  <section class="tp-shop-area pb-120 pt-95">
-    <div class="container">
-      <div class="row">
-        <div class="col-xl-3 col-lg-4">
-          <div class="tp-shop-sidebar mr-10">
-            <div class="tp-shop-widget mb-50">
-              <h3 class="tp-shop-widget-title no-border">Categories</h3>
-              <div class="tp-shop-widget-content">
-                <div class="tp-shop-widget-categories">
-                  <ul>
-                    <li>
-                      <a class="cursor-pointer" style="cursor: pointer;" [class.active]="!category()" (click)="setCategory(undefined)">
-                        All
-                      </a>
-                    </li>
-                    @for (c of categories; track c.slug) {
-                      <li>
-                        <a class="cursor-pointer" style="cursor: pointer;" [class.active]="category() === c.slug" (click)="setCategory(c.slug)">
-                          {{ c.label }}
-                        </a>
-                      </li>
-                    }
-                  </ul>
-                </div>
-              </div>
-            </div>
+  <section class="tfa-shop">
+    <p class="tfa-shop-crumb">Shop @if (activeCategoryLabel()) { / {{ activeCategoryLabel() }} }</p>
 
-            <div class="tp-shop-widget mb-50">
-              <h3 class="tp-shop-widget-title">Product Status</h3>
-              <div class="tp-shop-widget-content">
-                <div class="tp-shop-widget-checkbox">
-                  <ul class="filter-items filter-checkbox">
-                    <li class="filter-item checkbox">
-                      <input type="checkbox" id="in-stock-only" [(ngModel)]="inStockOnly" (ngModelChange)="fetch()" />
-                      <label for="in-stock-only" [class.active]="inStockOnly">In stock only</label>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
+    <div class="tfa-filters-trigger">
+      <button type="button" class="tfa-filters-btn" data-bs-toggle="offcanvas" data-bs-target="#tfaShopFilters" aria-controls="tfaShopFilters">
+        <i class="bi bi-sliders"></i> Filters
+        @if (category() || inStockOnly) { <span class="tfa-filters-dot"></span> }
+      </button>
+    </div>
+
+    <ng-template #filtersTpl>
+      <div class="tfa-filter-group">
+        <h2 class="tfa-filter-title">Category</h2>
+        <ul class="tfa-filter-list">
+          <li><a [class.active]="!category()" (click)="setCategory(undefined)">All</a></li>
+          @for (c of categories; track c.slug) {
+            <li><a [class.active]="category() === c.slug" (click)="setCategory(c.slug)">{{ c.label }}</a></li>
+          }
+        </ul>
+      </div>
+
+      @if (filterOptions().maxPrice > filterOptions().minPrice) {
+        <div class="tfa-filter-group">
+          <h2 class="tfa-filter-title">Price</h2>
+          <div class="tfa-price-slider">
+            <div class="tfa-price-track-bg"></div>
+            <div class="tfa-price-track-fill"
+                 [style.left.%]="trackFillLeftPct()" [style.width.%]="trackFillWidthPct()"></div>
+            <input type="range" class="tfa-price-thumb"
+                   [min]="filterOptions().minPrice" [max]="filterOptions().maxPrice"
+                   [value]="priceMinInput" (input)="onMinPriceInput($event)" />
+            <input type="range" class="tfa-price-thumb"
+                   [min]="filterOptions().minPrice" [max]="filterOptions().maxPrice"
+                   [value]="priceMaxInput" (input)="onMaxPriceInput($event)" />
+          </div>
+          <div class="tfa-price-values">
+            <span>&#8377;{{ priceMinInput }}</span>
+            <span>&#8377;{{ priceMaxInput }}</span>
           </div>
         </div>
+      }
 
-        <div class="col-xl-9 col-lg-8">
-          <div class="tp-shop-main-wrapper">
-            <div class="tp-shop-top mb-45">
-              <div class="row">
-                <div class="col-xl-6">
-                  <div class="tp-shop-top-result">
-                    <p>{{ loading() ? 'Loading...' : products().length + ' results' }}</p>
-                  </div>
-                </div>
-                <div class="col-xl-6">
-                  <div class="tp-shop-top-right d-sm-flex align-items-center justify-content-xl-end">
-                    <div class="tp-header-search-2">
-                      <input type="text" placeholder="Search for products..." [ngModel]="search()"
-                             (ngModelChange)="onSearch($event)" style="border:1px solid var(--tp-border-primary, #eaebed); padding:8px 16px; border-radius:4px;" />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="tp-shop-items-wrapper tp-shop-item-primary">
-              @if (!loading() && products().length === 0) {
-                <div class="cartmini__empty text-center">
-                  <h4>Sorry! Couldn't find what you were looking for.</h4>
-                  <p>Try a different search or category.</p>
-                </div>
-              } @else {
-                <div class="row infinite-container">
-                  @for (p of products(); track p.id) {
-                    <div class="col-xl-4 col-md-6 col-sm-6 infinite-item">
-                      <tfa-product-card [product]="p"></tfa-product-card>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
+      @if (filterOptions().colors.length > 0) {
+        <div class="tfa-filter-group">
+          <h2 class="tfa-filter-title">Color</h2>
+          <div class="tfa-color-list">
+            @for (c of filterOptions().colors; track c.id) {
+              <label class="tfa-color-check">
+                <input type="checkbox" [checked]="selectedColorIds.has(c.id)" (change)="toggleColor(c.id)" />
+                <span class="tfa-color-swatch" [style.background]="c.swatchHex || '#ccc'"></span>
+                {{ c.label }}
+              </label>
+            }
           </div>
         </div>
+      }
+
+      <div class="tfa-filter-group">
+        <h2 class="tfa-filter-title">Availability</h2>
+        <label class="tfa-filter-check">
+          <input type="checkbox" [(ngModel)]="inStockOnly" (ngModelChange)="fetch()" />
+          In stock only
+        </label>
+      </div>
+    </ng-template>
+
+    <div class="tfa-shop-layout">
+      <div class="tfa-shop-left">
+        <div class="tfa-shop-title-block">
+          <h1 class="tfa-shop-title">{{ activeCategoryLabel() || 'All products' }}</h1>
+          <p class="tfa-shop-count">{{ loading() ? 'Loading...' : products().length + (products().length === 1 ? ' piece' : ' pieces') }}</p>
+        </div>
+
+        <aside class="tfa-shop-sidebar">
+          <ng-container *ngTemplateOutlet="filtersTpl"></ng-container>
+        </aside>
+      </div>
+
+      <div class="offcanvas offcanvas-start tfa-filters-offcanvas" tabindex="-1" id="tfaShopFilters" aria-labelledby="tfaShopFiltersLabel">
+        <div class="offcanvas-header">
+          <h5 class="offcanvas-title" id="tfaShopFiltersLabel">Filters</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        </div>
+        <div class="offcanvas-body">
+          <ng-container *ngTemplateOutlet="filtersTpl"></ng-container>
+        </div>
+      </div>
+
+      <div class="tfa-shop-main">
+        @if (loading()) {
+          <div class="row g-3 g-sm-4">
+            @for (i of skeletonSlots; track i) {
+              <div class="col-xl-4 col-md-6 col-sm-6 col-6">
+                <tfa-product-card-skeleton></tfa-product-card-skeleton>
+              </div>
+            }
+          </div>
+        } @else if (products().length === 0) {
+          <div class="tfa-empty">
+            <h3>Nothing here yet</h3>
+            <p>Try a different search or category.</p>
+          </div>
+        } @else {
+          <div class="row g-3 g-sm-4">
+            @for (p of products(); track p.id) {
+              <div class="col-xl-4 col-md-6 col-sm-6 col-6">
+                <tfa-product-card [product]="p"></tfa-product-card>
+              </div>
+            }
+          </div>
+        }
       </div>
     </div>
   </section>
-  `
+  `,
+  styles: [`
+    .tfa-shop { position: relative; max-width: 1440px; margin: 0 auto; padding: 3rem clamp(1.5rem, 5vw, 5rem) 5rem; }
+    .tfa-shop-crumb { font-size: 0.85rem; color: #8a8980; margin-bottom: 1.25rem; }
+    .tfa-shop-title {
+      font-size: clamp(1.8rem, 3vw, 2.4rem);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.4rem;
+      text-transform: capitalize;
+    }
+    .tfa-shop-count { color: #8a8980; font-size: 0.9rem; }
+
+    /* Two columns, ONE row - not two stacked rows with the product grid spanning both.
+       Spanning a tall item across two independently-sized auto rows makes the grid inflate
+       whichever row is shorter to make room, which is what pushed "Category" down earlier.
+       Title + sidebar instead just stack normally (flex) inside the single left-column cell,
+       so the product grid's height has no bearing on the sidebar's position. */
+    .tfa-shop-layout {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      column-gap: 3rem;
+      align-items: start;
+    }
+    .tfa-shop-left { display: flex; flex-direction: column; gap: 1.75rem; }
+    .tfa-shop-sidebar { position: sticky; top: 1.5rem; }
+    .tfa-filter-group { margin-bottom: 2.25rem; }
+    .tfa-filter-title { font-size: 0.85rem; font-weight: 600; margin-bottom: 0.9rem; }
+    .tfa-filter-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+    .tfa-filter-list a {
+      cursor: pointer;
+      color: #6b6a63;
+      font-size: 0.92rem;
+      padding-left: 0.75rem;
+      border-left: 2px solid transparent;
+      transition: color .15s ease, border-color .15s ease;
+    }
+    .tfa-filter-list a:hover { color: var(--tfa-ink, #1C1B17); }
+    .tfa-filter-list a.active {
+      color: var(--tfa-ink, #1C1B17);
+      border-left-color: var(--tfa-moss, #4A5A3F);
+      font-weight: 500;
+    }
+    .tfa-filter-check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; cursor: pointer; }
+
+    /* Dual-thumb price slider: two native range inputs stacked on the same track. Each input
+       is transparent with pointer-events disabled everywhere except its own thumb (set via the
+       ::-webkit-/::-moz- thumb pseudo-elements below), so the two thumbs can be dragged
+       independently even though the inputs fully overlap. */
+    .tfa-price-slider { position: relative; height: 28px; margin: 0.6rem 0 0.4rem; }
+    .tfa-price-track-bg {
+      position: absolute; top: 50%; left: 0; right: 0; height: 3px; transform: translateY(-50%);
+      background: var(--tfa-line, #D9D3C5);
+    }
+    .tfa-price-track-fill {
+      position: absolute; top: 50%; height: 3px; transform: translateY(-50%);
+      background: var(--tfa-moss, #4A5A3F);
+    }
+    .tfa-price-thumb {
+      position: absolute; top: 0; left: 0; width: 100%; height: 28px; margin: 0;
+      -webkit-appearance: none; appearance: none;
+      background: transparent; pointer-events: none;
+    }
+    .tfa-price-thumb::-webkit-slider-runnable-track { background: transparent; height: 3px; }
+    .tfa-price-thumb::-moz-range-track { background: transparent; height: 3px; border: none; }
+    .tfa-price-thumb::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--tfa-ink, #1C1B17);
+      cursor: pointer; pointer-events: auto;
+    }
+    .tfa-price-thumb::-moz-range-thumb {
+      width: 16px; height: 16px; border-radius: 50%; border: none;
+      background: var(--tfa-ink, #1C1B17);
+      cursor: pointer; pointer-events: auto;
+    }
+    .tfa-price-values { display: flex; justify-content: space-between; font-size: 0.82rem; color: #6b6a63; }
+
+    .tfa-color-list { display: flex; flex-direction: column; gap: 0.65rem; }
+    .tfa-color-check { display: flex; align-items: center; gap: 0.55rem; font-size: 0.9rem; color: #6b6a63; cursor: pointer; }
+    .tfa-color-swatch {
+      width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0;
+      border: 1px solid var(--tfa-line, #D9D3C5);
+    }
+
+    .tfa-filters-trigger { display: none; margin-bottom: 0.5rem; }
+    .tfa-filters-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: 1px solid var(--tfa-line, #D9D3C5);
+      background: transparent;
+      padding: 0.55rem 1rem;
+      font-size: 0.9rem;
+      color: var(--tfa-ink, #1C1B17);
+      cursor: pointer;
+    }
+    .tfa-filters-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--tfa-moss, #4A5A3F);
+      display: inline-block;
+    }
+    .tfa-filters-offcanvas {
+      background-color: var(--tfa-paper, #F7F5F0);
+      width: 300px;
+      max-width: 85vw;
+    }
+    .tfa-filters-offcanvas .offcanvas-header { border-bottom: 1px solid var(--tfa-line, #D9D3C5); }
+    .tfa-filters-offcanvas .tfa-filter-group:first-child { margin-top: 0.5rem; }
+
+    .tfa-empty { padding: 4rem 0; text-align: center; color: #6b6a63; }
+    .tfa-empty h3 { font-weight: 600; color: var(--tfa-ink, #1C1B17); margin-bottom: 0.5rem; }
+
+    @media (max-width: 991px) {
+      .tfa-shop-layout { grid-template-columns: 1fr; row-gap: 1.25rem; }
+      .tfa-shop-sidebar { display: none; }
+      .tfa-filters-trigger { display: block; }
+    }
+    @media (max-width: 575px) {
+      .tfa-shop { padding-top: 0.5rem; }
+      .tfa-shop-crumb { margin-bottom: 0.4rem; padding-right: 115px; }
+      .tfa-shop-left { gap: 0.75rem; }
+      .tfa-shop-title-block { padding-right: 115px; }
+      .tfa-shop-title { font-size: 1.4rem; margin-bottom: 0.1rem; }
+      .tfa-shop-count { margin-bottom: 0; }
+      .tfa-filters-trigger { position: absolute; top: 1.15rem; right: 1.25rem; margin-bottom: 0; }
+      .tfa-filters-btn { padding: 0.45rem 0.75rem; font-size: 0.82rem; }
+    }
+  `]
 })
-export class ShopComponent implements OnInit {
+export class ShopComponent implements OnInit, OnDestroy {
   private productService = inject(ProductService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -121,29 +280,118 @@ export class ShopComponent implements OnInit {
   categories = CATEGORIES;
   products = signal<ProductListItem[]>([]);
   loading = signal(true);
+  // Fixed-length placeholder array for the skeleton grid - 12 covers a typical desktop row
+  // count (3 rows of 4-up) without the grid changing shape once real products replace it.
+  readonly skeletonSlots = Array.from({ length: 12 }, (_, i) => i);
   search = signal('');
   category = signal<string | undefined>(undefined);
   inStockOnly = false;
 
+  // Price bounds + the colors actually available for the current category/search (see
+  // ProductService.filterOptions) - minPrice/maxPrice default to 0/0 so the Price filter
+  // group simply doesn't render until the real bounds load (0 > 0 is false).
+  filterOptions = signal<ProductFilterOptions>({ minPrice: 0, maxPrice: 0, colors: [] });
+  filterOptionsLoaded = false;
+  priceMinInput = 0;
+  priceMaxInput = 0;
+  selectedColorIds = new Set<number>();
+  private priceDebounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  activeCategoryLabel(): string | undefined {
+    return this.categories.find((c) => c.slug === this.category())?.label;
+  }
+
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       this.category.set(params.get('category') ?? undefined);
-      this.fetch();
+      this.search.set(params.get('search') ?? '');
+      // Lets a link carry a pre-picked color straight in - e.g. clicking a color suggestion
+      // in the header search's typeahead navigates here with ?colors=<id>.
+      const colorsParam = params.get('colors');
+      const urlColorIds = colorsParam
+        ? colorsParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
+        : [];
+      this.loadFilterOptions(urlColorIds);
     });
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.priceDebounceTimer);
   }
 
   setCategory(slug: string | undefined): void {
     this.router.navigate(['/shop'], { queryParams: slug ? { category: slug } : {} });
   }
 
-  onSearch(value: string): void {
-    this.search.set(value);
+  /// A fresh category/search context can have an entirely different price range and set of
+  /// colors, so this resets the price slider before fetching - an old selection (e.g. a color
+  /// Women's wear doesn't come in) wouldn't make sense carried over into a different category.
+  /// Colors are reset to urlColorIds rather than always cleared, so a link that arrives with
+  /// ?colors=<id> (e.g. from the header search's color suggestion) pre-ticks that checkbox
+  /// instead of immediately clearing it again.
+  private loadFilterOptions(urlColorIds: number[] = []): void {
+    this.productService.filterOptions({ category: this.category(), search: this.search() }).subscribe({
+      next: (opts) => {
+        this.filterOptions.set(opts);
+        this.priceMinInput = opts.minPrice;
+        this.priceMaxInput = opts.maxPrice;
+        this.selectedColorIds = new Set(urlColorIds);
+        this.filterOptionsLoaded = true;
+        this.fetch();
+      },
+      error: () => {
+        this.filterOptionsLoaded = false;
+        this.selectedColorIds = new Set(urlColorIds);
+        this.fetch();
+      }
+    });
+  }
+
+  trackFillLeftPct(): number {
+    const { minPrice, maxPrice } = this.filterOptions();
+    return maxPrice <= minPrice ? 0 : ((this.priceMinInput - minPrice) / (maxPrice - minPrice)) * 100;
+  }
+
+  trackFillWidthPct(): number {
+    const { minPrice, maxPrice } = this.filterOptions();
+    return maxPrice <= minPrice ? 100 : ((this.priceMaxInput - this.priceMinInput) / (maxPrice - minPrice)) * 100;
+  }
+
+  onMinPriceInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.priceMinInput = Math.min(value, this.priceMaxInput);
+    this.schedulePriceFetch();
+  }
+
+  onMaxPriceInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.priceMaxInput = Math.max(value, this.priceMinInput);
+    this.schedulePriceFetch();
+  }
+
+  /// Dragging a range input fires many events per second - debounced so we don't fire an API
+  /// call on every pixel of movement, only once the user pauses.
+  private schedulePriceFetch(): void {
+    clearTimeout(this.priceDebounceTimer);
+    this.priceDebounceTimer = setTimeout(() => this.fetch(), 350);
+  }
+
+  toggleColor(colorId: number): void {
+    if (this.selectedColorIds.has(colorId)) this.selectedColorIds.delete(colorId);
+    else this.selectedColorIds.add(colorId);
     this.fetch();
   }
 
   fetch(): void {
     this.loading.set(true);
-    this.productService.list({ category: this.category(), search: this.search() }).subscribe({
+    const params: Parameters<ProductService['list']>[0] = { category: this.category(), search: this.search() };
+    if (this.filterOptionsLoaded) {
+      params.minPrice = this.priceMinInput;
+      params.maxPrice = this.priceMaxInput;
+    }
+    if (this.selectedColorIds.size > 0) params.colorIds = Array.from(this.selectedColorIds);
+
+    this.productService.list(params).subscribe({
       next: (items) => {
         this.products.set(this.inStockOnly ? items.filter((i) => i.inStock) : items);
         this.loading.set(false);

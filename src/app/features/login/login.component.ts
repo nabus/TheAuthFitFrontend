@@ -6,6 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
+import { WishlistService } from '../../core/services/wishlist.service';
 import { PhoneInputComponent } from '../../shared/components/phone-input/phone-input.component';
 
 type Step = 'PHONE' | 'VERIFY' | 'PROFILE';
@@ -72,6 +73,7 @@ export class LoginComponent {
   private router = inject(Router);
   private http = inject(HttpClient);
   private toastr = inject(ToastrService);
+  private wishlist = inject(WishlistService);
 
   step = signal<Step>('PHONE');
   sending = signal(false);
@@ -111,6 +113,7 @@ export class LoginComponent {
     this.auth.login(this.phone, this.verificationToken, this.email.trim() || undefined, this.fullName.trim() || undefined).subscribe({
       next: () => {
         this.finishing.set(false);
+        this.wishlist.loadIds();
         this.announceFirstOrderOffer();
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/';
         this.router.navigateByUrl(returnUrl);

@@ -3,14 +3,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ReturnsService } from '../../core/services/returns.service';
+import { UploadService } from '../../core/services/upload.service';
 import { ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../../core/models/models';
+
+const MAX_RETURN_PHOTOS = 4;
 
 const REASONS: { value: ReturnReason; label: string }[] = [
   { value: 'FAULTY', label: 'Faulty or damaged item' },
   { value: 'WRONG_ITEM', label: 'Wrong item received' },
   { value: 'WRONG_SIZE', label: "Doesn't fit / wrong size" },
-  { value: 'NOT_AS_DESCRIBED', label: 'Not as described' },
-  { value: 'CHANGED_MIND', label: 'Changed my mind' },
   { value: 'OTHER', label: 'Other / general query' }
 ];
 
@@ -81,10 +82,30 @@ const REASONS: { value: ReturnReason; label: string }[] = [
         <textarea class="form-control mb-3" rows="4" placeholder="Describe the issue or your question..."
                   [(ngModel)]="description"></textarea>
 
+        <label class="form-label small mb-1">Photos (optional)</label>
+        <p class="small text-muted mb-2">Add up to {{ maxPhotos }} photos to help us verify a faulty or incorrect item.</p>
+        @if (photoPreviews().length > 0) {
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            @for (preview of photoPreviews(); track preview; let i = $index) {
+              <div class="position-relative">
+                <img [src]="preview" alt="Selected photo" class="rounded-2"
+                     style="width:72px; height:72px; object-fit:cover; border:1px solid var(--tp-border-primary);" />
+                <button type="button" class="btn-close position-absolute"
+                        style="top:4px; right:4px; background-color:#fff; border-radius:50%; width:16px; height:16px; padding:0;"
+                        aria-label="Remove photo" (click)="removePhoto(i)"></button>
+              </div>
+            }
+          </div>
+        }
+        @if (photoFiles().length < maxPhotos) {
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="form-control form-control-sm mb-3"
+                 (change)="onPhotosSelected($event)" />
+        }
+
         @if (submitError()) { <p class="text-danger small">{{ submitError() }}</p> }
 
         <button class="tp-btn tp-btn-2 w-100" [disabled]="submitting()" (click)="submit()">
-          {{ submitting() ? 'Submitting...' : 'Submit request' }}
+          {{ submitting() ? (uploadingPhotos() ? 'Uploading photos...' : 'Submitting...') : 'Submit request' }}
         </button>
       </div>
     }
@@ -104,6 +125,29 @@ const REASONS: { value: ReturnReason; label: string }[] = [
                 <div class="small text-muted">
                   {{ r.size }} {{ r.color ? '· ' + r.color : '' }} &middot; Order {{ r.orderNumber }} &middot; {{ r.createdAt | date:'mediumDate' }}
                 </div>
+                @if (r.photoUrls && r.photoUrls.length > 0) {
+                  <div class="d-flex flex-wrap gap-2 mt-2">
+                    @for (url of r.photoUrls; track url) {
+                      <a [href]="url" target="_blank" rel="noopener">
+                        <img [src]="url" alt="Return evidence photo" class="rounded-2"
+                             style="width:56px; height:56px; object-fit:cover; border:1px solid var(--tp-border-primary);" />
+                      </a>
+                    }
+                  </div>
+                }
+                @if (r.status === 'APPROVED' && r.pickupStatus && r.pickupStatus !== 'NOT_SCHEDULED') {
+                  <div class="small text-muted mt-2">
+                    @if (r.pickupStatus === 'SCHEDULED') {
+                      <span class="text-success">Pickup scheduled</span>
+                      @if (r.pickupCourierName) { &middot; {{ r.pickupCourierName }} }
+                      @if (r.pickupAwbCode) { &middot; AWB {{ r.pickupAwbCode }} }
+                    } @else if (r.pickupStatus === 'PICKED_UP') {
+                      <span class="text-success">Item picked up</span>
+                    } @else if (r.pickupStatus === 'FAILED') {
+                      <span>We're arranging your pickup - you'll be updated shortly.</span>
+                    }
+                  </div>
+                }
               </div>
               <span class="badge"
                     [class.bg-warning]="r.status === 'PENDING'"
@@ -121,15 +165,21 @@ const REASONS: { value: ReturnReason; label: string }[] = [
 })
 export class ReturnsComponent implements OnInit {
   private returnsService = inject(ReturnsService);
+  private uploadService = inject(UploadService);
   private toastr = inject(ToastrService);
 
   reasons = REASONS;
+  maxPhotos = MAX_RETURN_PHOTOS;
   returnableItems = signal<ReturnableOrderItem[]>([]);
   myReturns = signal<ReturnRequestSummary[]>([]);
   selectedItem = signal<ReturnableOrderItem | null>(null);
   loading = signal(true);
   submitting = signal(false);
+  uploadingPhotos = signal(false);
   submitError = signal('');
+
+  photoFiles = signal<File[]>([]);
+  photoPreviews = signal<string[]>([]);
 
   reason: ReturnReason = 'FAULTY';
   description = '';
@@ -153,6 +203,34 @@ export class ReturnsComponent implements OnInit {
     this.reason = 'FAULTY';
     this.description = '';
     this.submitError.set('');
+    this.clearPhotos();
+  }
+
+  onPhotosSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const picked = Array.from(input.files ?? []);
+    input.value = ''; // allow re-picking the same file name later
+
+    const remainingSlots = this.maxPhotos - this.photoFiles().length;
+    const accepted = picked.slice(0, remainingSlots);
+    if (picked.length > accepted.length) {
+      this.toastr.warning(`Only ${this.maxPhotos} photos can be attached.`);
+    }
+
+    this.photoFiles.update((files) => [...files, ...accepted]);
+    this.photoPreviews.update((previews) => [...previews, ...accepted.map((f) => URL.createObjectURL(f))]);
+  }
+
+  removePhoto(index: number): void {
+    URL.revokeObjectURL(this.photoPreviews()[index]);
+    this.photoFiles.update((files) => files.filter((_, i) => i !== index));
+    this.photoPreviews.update((previews) => previews.filter((_, i) => i !== index));
+  }
+
+  private clearPhotos(): void {
+    this.photoPreviews().forEach((url) => URL.revokeObjectURL(url));
+    this.photoFiles.set([]);
+    this.photoPreviews.set([]);
   }
 
   submit(): void {
@@ -162,16 +240,42 @@ export class ReturnsComponent implements OnInit {
     this.submitError.set('');
 
     this.returnsService.create(item.orderId, item.orderItemId, this.reason, this.description || undefined).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.toastr.success('Return request submitted');
-        this.selectedItem.set(null);
-        this.load();
-      },
+      next: (res) => this.uploadPhotosThenFinish(res.id),
       error: (err) => {
         this.submitting.set(false);
         this.submitError.set(err?.error?.message || 'Could not submit request. Please try again.');
       }
     });
+  }
+
+  private uploadPhotosThenFinish(returnRequestId: string): void {
+    const files = this.photoFiles();
+    if (files.length === 0) {
+      this.finishSubmit();
+      return;
+    }
+
+    this.uploadingPhotos.set(true);
+    let remaining = files.length;
+    let failures = 0;
+
+    files.forEach((file) => {
+      this.uploadService.uploadReturnPhoto(returnRequestId, file).subscribe({
+        next: () => { remaining--; if (remaining === 0) this.finishSubmit(failures); },
+        error: () => { failures++; remaining--; if (remaining === 0) this.finishSubmit(failures); }
+      });
+    });
+  }
+
+  private finishSubmit(photoFailures = 0): void {
+    this.submitting.set(false);
+    this.uploadingPhotos.set(false);
+    this.toastr.success('Return request submitted');
+    if (photoFailures > 0) {
+      this.toastr.warning(`${photoFailures} photo(s) could not be uploaded.`);
+    }
+    this.selectedItem.set(null);
+    this.clearPhotos();
+    this.load();
   }
 }

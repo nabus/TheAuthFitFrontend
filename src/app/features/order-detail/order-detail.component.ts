@@ -16,6 +16,7 @@ interface OrderDetail {
   courierName?: string; trackingNumber?: string; trackingUrl?: string; shippedAt?: string; deliveredAt?: string;
   address?: { line1: string; line2?: string; city: string; state: string; pincode: string };
   items: OrderItem[]; history: HistoryEntry[];
+  refundId?: string; refundedAmount?: number; refundedAt?: string;
 }
 
 /** Customer-facing order tracking: status timeline, courier/tracking details, items and totals. */
@@ -25,8 +26,6 @@ interface OrderDetail {
   imports: [CommonModule, RouterLink],
   template: `
   <div class="container py-5" style="max-width: 900px;">
-    <a routerLink="/account" class="text-muted small">&larr; Back to my orders</a>
-
     @if (loading()) {
       <p class="mt-4 text-muted">Loading order...</p>
     } @else if (!order()) {
@@ -38,11 +37,31 @@ interface OrderDetail {
           <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">Order {{ o.orderNumber }}</h1>
           <p class="text-muted mb-0">Placed on {{ o.placedAt | date:'mediumDate' }}</p>
         </div>
-        @if (o.status === 'PENDING_PAYMENT') {
-          <button class="tp-btn tp-btn-2 py-2 px-4" [disabled]="paying()" (click)="payNow()">
-            {{ paying() ? 'Opening...' : 'Pay now' }}
-          </button>
-        }
+        <div class="d-flex align-items-center gap-2">
+          @if (o.paymentStatus === 'SUCCESS') {
+            <button class="tp-btn tp-btn-border py-2 px-4" [disabled]="downloadingInvoice()" (click)="downloadInvoice()">
+              {{ downloadingInvoice() ? 'Preparing...' : 'Download invoice' }}
+            </button>
+          }
+          @if (o.status === 'PENDING_PAYMENT') {
+            <button class="tp-btn tp-btn-2 py-2 px-4" [disabled]="paying()" (click)="payNow()">
+              {{ paying() ? 'Opening...' : 'Pay now' }}
+            </button>
+          }
+          @if (o.status === 'PAID' || o.status === 'PACKED') {
+            @if (!confirmingCancel()) {
+              <button class="tp-btn tp-btn-border py-2 px-4" (click)="confirmingCancel.set(true)">Cancel order</button>
+            } @else {
+              <div class="d-flex align-items-center gap-2">
+                <span class="small text-muted">Cancel this order?</span>
+                <button class="btn btn-sm btn-dark" [disabled]="cancelling()" (click)="cancelOrder()">
+                  {{ cancelling() ? 'Cancelling...' : 'Yes, cancel' }}
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" [disabled]="cancelling()" (click)="confirmingCancel.set(false)">No</button>
+              </div>
+            }
+          }
+        </div>
       </div>
 
       @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
@@ -51,7 +70,15 @@ interface OrderDetail {
       <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
         @if (o.status === 'CANCELLED' || o.status === 'RETURNED') {
           <div class="alert alert-secondary mb-3 py-2">
-            This order was <strong>{{ o.status === 'CANCELLED' ? 'cancelled' : 'returned' }}</strong>.
+            <div>This order was <strong>{{ o.status === 'CANCELLED' ? 'cancelled' : 'returned' }}</strong>.</div>
+            @if (o.refundId) {
+              <div class="mt-1">
+                <i class="bi bi-check-circle-fill text-success"></i>
+                Refunded &#8377;{{ o.refundedAmount | number:'1.2-2' }} to your original payment method on {{ o.refundedAt | date:'mediumDate' }}.
+              </div>
+            } @else if (o.status === 'CANCELLED' && o.paymentStatus === 'SUCCESS') {
+              <div class="mt-1 text-muted">Your payment of &#8377;{{ o.totalAmount | number:'1.2-2' }} will be refunded to your original payment method within 5-7 working days.</div>
+            }
           </div>
         }
         <div class="d-flex justify-content-between position-relative" style="gap: 4px;">
@@ -167,6 +194,9 @@ export class OrderDetailComponent implements OnInit {
   order = signal<OrderDetail | null>(null);
   loading = signal(true);
   paying = signal(false);
+  confirmingCancel = signal(false);
+  cancelling = signal(false);
+  downloadingInvoice = signal(false);
   message = signal('');
 
   private readonly flow = [
@@ -272,6 +302,52 @@ export class OrderDetailComponent implements OnInit {
     }).subscribe({
       next: () => { this.cart.refresh().subscribe(); this.paying.set(false); this.message.set('Payment successful - your order is confirmed.'); this.load(); },
       error: () => { this.paying.set(false); this.message.set('Payment verification failed. Please contact support.'); }
+    });
+  }
+
+  /** A plain <a href> wouldn't carry the Authorization header, so the PDF is fetched as a
+   * blob via HttpClient (which does attach it via the auth interceptor) and then "clicked"
+   * through a throwaway anchor to trigger the browser's normal save-file behaviour. */
+  downloadInvoice(): void {
+    const o = this.order();
+    if (!o) return;
+    this.downloadingInvoice.set(true);
+    this.message.set('');
+    this.http.get(`${environment.apiBaseUrl}/orders/${o.id}/invoice`, { responseType: 'blob' }).subscribe({
+      next: (blob) => {
+        this.downloadingInvoice.set(false);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Invoice-${o.orderNumber}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.downloadingInvoice.set(false);
+        this.message.set('Could not download the invoice. Please try again.');
+      }
+    });
+  }
+
+  cancelOrder(): void {
+    const o = this.order();
+    if (!o) return;
+    this.cancelling.set(true);
+    this.message.set('');
+    this.http.post<any>(`${environment.apiBaseUrl}/orders/${o.id}/cancel`, {}).subscribe({
+      next: (r) => {
+        this.cancelling.set(false);
+        this.confirmingCancel.set(false);
+        this.message.set(r?.message ?? 'Order cancelled.');
+        this.load();
+      },
+      error: (err) => {
+        this.cancelling.set(false);
+        this.message.set(err?.error?.message ?? 'Could not cancel the order. Please try again.');
+      }
     });
   }
 }

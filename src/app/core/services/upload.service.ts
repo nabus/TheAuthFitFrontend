@@ -27,4 +27,11 @@ export class UploadService {
     formData.append('file', file);
     return this.http.post<UploadResult>(`${environment.apiBaseUrl}/admin/uploads/product-image`, formData);
   }
+
+  /** Uploads a single evidence photo against an already-created return request. */
+  uploadReturnPhoto(returnRequestId: string, file: File): Observable<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${environment.apiBaseUrl}/returns/${returnRequestId}/photos`, formData);
+  }
 }

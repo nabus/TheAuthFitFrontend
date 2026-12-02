@@ -2,17 +2,37 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ProductDetail, ProductListItem, Category } from '../models/models';
+import { ProductDetail, ProductListItem, ProductFilterOptions, SearchSuggestions, Category } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   constructor(private http: HttpClient) {}
 
-  list(params: { category?: string; search?: string; page?: number } = {}): Observable<ProductListItem[]> {
+  list(params: {
+    category?: string; search?: string; page?: number;
+    minPrice?: number; maxPrice?: number; colorIds?: number[];
+  } = {}): Observable<ProductListItem[]> {
+    const { colorIds, ...rest } = params;
+    const flat: Record<string, string | number> = { ...rest };
+    if (colorIds && colorIds.length) flat['colors'] = colorIds.join(',');
+
+    let query = '';
+    const parts = Object.entries(flat).filter(([, v]) => v !== undefined && v !== '');
+    if (parts.length) query = '?' + parts.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+    return this.http.get<ProductListItem[]>(`${environment.apiBaseUrl}/products${query}`);
+  }
+
+  /** Price-range bounds + the colors actually available, scoped to the current category/search. */
+  filterOptions(params: { category?: string; search?: string } = {}): Observable<ProductFilterOptions> {
     let query = '';
     const parts = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
     if (parts.length) query = '?' + parts.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
-    return this.http.get<ProductListItem[]>(`${environment.apiBaseUrl}/products${query}`);
+    return this.http.get<ProductFilterOptions>(`${environment.apiBaseUrl}/products/filter-options${query}`);
+  }
+
+  /** Header search typeahead: category/brand matches with counts + a few preview products. */
+  searchSuggestions(q: string): Observable<SearchSuggestions> {
+    return this.http.get<SearchSuggestions>(`${environment.apiBaseUrl}/products/search-suggestions?q=${encodeURIComponent(q)}`);
   }
 
   getBySlug(slug: string): Observable<ProductDetail> {

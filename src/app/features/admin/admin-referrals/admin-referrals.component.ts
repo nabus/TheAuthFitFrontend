@@ -1,9 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { AdminReferralOrderRow, AdminReferralBankDetail } from '../../../core/models/models';
+import { AdminAuthService } from '../../../core/services/admin-auth.service';
 
 /**
  * Admin Refer & Earn screen: every commission ever recorded, with a plain-language status
@@ -16,6 +17,31 @@ import { AdminReferralOrderRow, AdminReferralBankDetail } from '../../../core/mo
   imports: [CommonModule, FormsModule],
   template: `
   <h1 class="fs-3 mb-4">Refer & earn</h1>
+
+  <div class="rounded-3 p-3 mb-3" style="border:1px solid var(--tp-border-primary); background: #fff;">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small mb-1">Search</label>
+        <input class="form-control form-control-sm" placeholder="Order #, referrer or buyer name/phone"
+               [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Status</label>
+        <select class="form-select form-select-sm" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); goToPage(1)">
+          <option [ngValue]="undefined">All statuses</option>
+          <option value="AWAITING_DELIVERY">Awaiting delivery</option>
+          <option value="GRACE_PERIOD">Grace period</option>
+          <option value="ELIGIBLE">Eligible</option>
+          <option value="PAID">Paid</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()">Clear</button>
+      </div>
+    </div>
+  </div>
+
   @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
 
   <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary); background: #fff;">
@@ -41,17 +67,32 @@ import { AdminReferralOrderRow, AdminReferralBankDetail } from '../../../core/mo
               @if (r.needsClawback) { <div class="small text-danger mt-1">Already paid - needs clawback</div> }
             </td>
             <td class="text-end text-nowrap">
-              <button class="btn btn-sm me-1" style="border:1px solid var(--tp-border-primary);" (click)="viewBank(r)">Bank details</button>
-              @if (r.displayStatus === 'ELIGIBLE') {
-                <button class="btn btn-sm btn-primary" (click)="openMarkPaid(r)">Mark paid</button>
+              @if (isManager()) {
+                <button class="btn btn-sm me-1" style="border:1px solid var(--tp-border-primary);" (click)="viewBank(r)">Bank details</button>
+                @if (r.displayStatus === 'ELIGIBLE') {
+                  <button class="btn btn-sm btn-primary" (click)="openMarkPaid(r)">Mark paid</button>
+                }
+              } @else {
+                <span class="text-muted small">View only</span>
               }
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="9" class="text-muted">No referral orders yet.</td></tr>
+          <tr><td colspan="9" class="text-muted">No referral orders match these filters.</td></tr>
         }
       </tbody>
     </table>
+
+    @if (totalCount() > 0) {
+      <div class="d-flex justify-content-between align-items-center pt-3 mt-2 border-top">
+        <span class="small text-muted">Showing {{ rangeStart() }}&ndash;{{ rangeEnd() }} of {{ totalCount() }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <span class="small">Page {{ page() }} of {{ totalPages() }}</span>
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </div>
+      </div>
+    }
   </div>
 
   @if (bankModalFor(); as r) {
@@ -92,11 +133,24 @@ import { AdminReferralOrderRow, AdminReferralBankDetail } from '../../../core/mo
   }
   `
 })
-export class AdminReferralsComponent implements OnInit {
+export class AdminReferralsComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
+  private adminAuth = inject(AdminAuthService);
+  isManager = this.adminAuth.isManager;
 
   rows = signal<AdminReferralOrderRow[]>([]);
   message = signal('');
+
+  statusFilter = signal<string | undefined>(undefined);
+  searchTerm = signal('');
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  readonly pageSize = 50;
+  page = signal(1);
+  totalCount = signal(0);
+  totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+  rangeStart = computed(() => this.totalCount() === 0 ? 0 : (this.page() - 1) * this.pageSize + 1);
+  rangeEnd = computed(() => Math.min(this.page() * this.pageSize, this.totalCount()));
 
   bankModalFor = signal<AdminReferralOrderRow | null>(null);
   bankDetail = signal<AdminReferralBankDetail | null>(null);
@@ -111,9 +165,32 @@ export class AdminReferralsComponent implements OnInit {
     this.load();
   }
 
+  ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
+
+  onSearchChange(value: string): void {
+    this.searchTerm.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.goToPage(1), 350);
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set(undefined);
+    this.searchTerm.set('');
+    this.goToPage(1);
+  }
+
+  goToPage(p: number): void {
+    this.page.set(Math.max(1, p));
+    this.load();
+  }
+
   private load(): void {
-    this.http.get<AdminReferralOrderRow[]>(`${environment.apiBaseUrl}/admin/referrals`).subscribe({
-      next: (r) => this.rows.set(r),
+    let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize);
+    if (this.statusFilter()) params = params.set('status', this.statusFilter()!);
+    if (this.searchTerm().trim()) params = params.set('search', this.searchTerm().trim());
+
+    this.http.get<{ items: AdminReferralOrderRow[]; totalCount: number }>(`${environment.apiBaseUrl}/admin/referrals`, { params }).subscribe({
+      next: (r) => { this.rows.set(r.items); this.totalCount.set(r.totalCount); },
       error: () => this.message.set('Could not load referrals.')
     });
   }

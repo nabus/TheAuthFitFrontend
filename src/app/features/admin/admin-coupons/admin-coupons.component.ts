@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
+import { AdminAuthService } from '../../../core/services/admin-auth.service';
 
 @Component({
   selector: 'tfa-admin-coupons',
@@ -11,7 +12,9 @@ import { environment } from '../../../../environments/environment';
   template: `
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="tfa-display fs-3 mb-0">Coupons &amp; promo codes</h1>
-    <button class="btn tfa-btn-accent" (click)="showForm = !showForm">{{ showForm ? 'Close' : '+ New coupon' }}</button>
+    @if (isManager()) {
+      <button class="btn tfa-btn-accent" (click)="showForm = !showForm">{{ showForm ? 'Close' : '+ New coupon' }}</button>
+    }
   </div>
 
   @if (showForm) {
@@ -38,6 +41,27 @@ import { environment } from '../../../../environments/environment';
     </div>
   }
 
+  <div class="tfa-card rounded-3 p-3 mb-3">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small mb-1">Search</label>
+        <input class="form-control form-control-sm" placeholder="Coupon code or description"
+               [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" />
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Status</label>
+        <select class="form-select form-select-sm" [ngModel]="activeFilter()" (ngModelChange)="activeFilter.set($event); goToPage(1)">
+          <option [ngValue]="undefined">All statuses</option>
+          <option [ngValue]="true">Active</option>
+          <option [ngValue]="false">Inactive</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()">Clear</button>
+      </div>
+    </div>
+  </div>
+
   <div class="tfa-card rounded-3 p-3">
     <table class="table mb-0">
       <thead><tr><th>Code</th><th>Type</th><th>Value</th><th>Min order</th><th>Valid to</th><th>Status</th></tr></thead>
@@ -54,18 +78,42 @@ import { environment } from '../../../../environments/environment';
             </span></td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="text-muted">No coupons yet.</td></tr>
+          <tr><td colspan="6" class="text-muted">No coupons match these filters.</td></tr>
         }
       </tbody>
     </table>
+
+    @if (totalCount() > 0) {
+      <div class="d-flex justify-content-between align-items-center pt-3 mt-2 border-top">
+        <span class="small text-muted">Showing {{ rangeStart() }}&ndash;{{ rangeEnd() }} of {{ totalCount() }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <span class="small">Page {{ page() }} of {{ totalPages() }}</span>
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </div>
+      </div>
+    }
   </div>
   `
 })
-export class AdminCouponsComponent implements OnInit {
+export class AdminCouponsComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
+  private adminAuth = inject(AdminAuthService);
+  isManager = this.adminAuth.isManager;
   coupons = signal<any[]>([]);
   showForm = false;
   error = signal('');
+
+  activeFilter = signal<boolean | undefined>(undefined);
+  searchTerm = signal('');
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  readonly pageSize = 50;
+  page = signal(1);
+  totalCount = signal(0);
+  totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+  rangeStart = computed(() => this.totalCount() === 0 ? 0 : (this.page() - 1) * this.pageSize + 1);
+  rangeEnd = computed(() => Math.min(this.page() * this.pageSize, this.totalCount()));
 
   form = {
     code: '', description: '', discountType: 'PERCENT', discountValue: 10,
@@ -76,8 +124,32 @@ export class AdminCouponsComponent implements OnInit {
 
   ngOnInit(): void { this.load(); }
 
+  ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
+
+  onSearchChange(value: string): void {
+    this.searchTerm.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.goToPage(1), 350);
+  }
+
+  clearFilters(): void {
+    this.activeFilter.set(undefined);
+    this.searchTerm.set('');
+    this.goToPage(1);
+  }
+
+  goToPage(p: number): void {
+    this.page.set(Math.max(1, p));
+    this.load();
+  }
+
   load(): void {
-    this.http.get<any[]>(`${environment.apiBaseUrl}/admin/coupons`).subscribe((r) => this.coupons.set(r));
+    let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize);
+    if (this.activeFilter() !== undefined) params = params.set('isActive', this.activeFilter()!);
+    if (this.searchTerm().trim()) params = params.set('search', this.searchTerm().trim());
+
+    this.http.get<{ items: any[]; totalCount: number }>(`${environment.apiBaseUrl}/admin/coupons`, { params })
+      .subscribe((r) => { this.coupons.set(r.items); this.totalCount.set(r.totalCount); });
   }
 
   save(): void {

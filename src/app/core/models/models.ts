@@ -8,6 +8,9 @@ export interface ProductListItem {
   brandName?: string;
   inStock: boolean;
   isUnisex: boolean;
+  averageRating?: number;
+  reviewCount?: number;
+  isBestseller?: boolean;
 }
 
 export interface ProductImage {
@@ -96,6 +99,36 @@ export interface LookupValue {
   swatchHex?: string;
 }
 
+export interface ProductFilterOptions {
+  minPrice: number;
+  maxPrice: number;
+  colors: LookupValue[];
+}
+
+export interface SearchMatch {
+  label: string;
+  type: 'category' | 'brand' | 'color';
+  count: number;
+  categorySlug?: string;
+  colorId?: number;
+  swatchHex?: string;
+}
+
+export interface SearchPreviewProduct {
+  name: string;
+  slug: string;
+  primaryImageUrl?: string;
+  price: number;
+  discountPrice?: number;
+}
+
+export interface SearchSuggestions {
+  query: string;
+  totalCount: number;
+  matches: SearchMatch[];
+  products: SearchPreviewProduct[];
+}
+
 export interface ReturnableOrderItem {
   orderItemId: string;
   orderId: string;
@@ -118,14 +151,17 @@ export interface ReturnRequestSummary {
   description?: string;
   status: string;
   createdAt: string;
+  photoUrls: string[];
+  pickupStatus: string;
+  pickupAwbCode?: string;
+  pickupCourierName?: string;
+  pickupScheduledAt?: string;
 }
 
 export type ReturnReason =
   | 'FAULTY'
   | 'WRONG_ITEM'
   | 'WRONG_SIZE'
-  | 'NOT_AS_DESCRIBED'
-  | 'CHANGED_MIND'
   | 'OTHER';
 
 // --- Refer & Earn -----------------------------------------------------------------
@@ -183,4 +219,17 @@ export interface AdminReferralBankDetail {
   accountHolderName: string;
   accountNumber: string;
   ifsc: string;
+}
+
+// --- Wishlist -----------------------------------------------------------------
+
+export interface WishlistItem {
+  productId: string;
+  name: string;
+  slug: string;
+  primaryImageUrl?: string;
+  basePrice: number;
+  discountPrice?: number;
+  inStock: boolean;
+  createdAt: string;
 }

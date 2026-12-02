@@ -25,12 +25,34 @@ export const routes: Routes = [
     loadComponent: () => import('./features/refer-earn/refer-earn.component').then(m => m.ReferEarnComponent), title: 'Refer & Earn | The Auth Fit'
   },
   {
+    path: 'account/wishlist', canActivate: [customerAuthGuard],
+    loadComponent: () => import('./features/wishlist/wishlist.component').then(m => m.WishlistComponent), title: 'My Wishlist | The Auth Fit'
+  },
+  {
     path: 'account', canActivate: [customerAuthGuard],
     loadComponent: () => import('./features/account/account.component').then(m => m.AccountComponent), title: 'My Account | The Auth Fit'
   },
   {
     path: 'returns', canActivate: [customerAuthGuard],
     loadComponent: () => import('./features/returns/returns.component').then(m => m.ReturnsComponent), title: 'Returns | The Auth Fit'
+  },
+
+  // --- Policy pages -----------------------------------------------------------------
+  {
+    path: 'shipping-policy', data: { slug: 'shipping' },
+    loadComponent: () => import('./features/policy-page/policy-page.component').then(m => m.PolicyPageComponent), title: 'Shipping Policy | The Auth Fit'
+  },
+  {
+    path: 'returns-policy', data: { slug: 'returns' },
+    loadComponent: () => import('./features/policy-page/policy-page.component').then(m => m.PolicyPageComponent), title: 'Returns & Refunds | The Auth Fit'
+  },
+  {
+    path: 'privacy-policy', data: { slug: 'privacy' },
+    loadComponent: () => import('./features/policy-page/policy-page.component').then(m => m.PolicyPageComponent), title: 'Privacy Policy | The Auth Fit'
+  },
+  {
+    path: 'terms', data: { slug: 'terms' },
+    loadComponent: () => import('./features/policy-page/policy-page.component').then(m => m.PolicyPageComponent), title: 'Terms & Conditions | The Auth Fit'
   },
 
   // --- Admin area -----------------------------------------------------------------
@@ -53,7 +75,8 @@ export const routes: Routes = [
       { path: 'returns', loadComponent: () => import('./features/admin/admin-returns/admin-returns.component').then(m => m.AdminReturnsComponent) },
       { path: 'reviews', loadComponent: () => import('./features/admin/admin-reviews/admin-reviews.component').then(m => m.AdminReviewsComponent) },
       { path: 'referrals', loadComponent: () => import('./features/admin/admin-referrals/admin-referrals.component').then(m => m.AdminReferralsComponent) },
-      { path: 'lookup', loadComponent: () => import('./features/admin/admin-lookup/admin-lookup.component').then(m => m.AdminLookupComponent) }
+      { path: 'lookup', loadComponent: () => import('./features/admin/admin-lookup/admin-lookup.component').then(m => m.AdminLookupComponent) },
+      { path: 'logs', loadComponent: () => import('./features/admin/admin-logs/admin-logs.component').then(m => m.AdminLogsComponent) }
     ]
   },
 

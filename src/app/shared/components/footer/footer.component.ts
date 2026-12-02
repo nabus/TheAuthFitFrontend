@@ -14,7 +14,7 @@ import { RouterLink } from '@angular/router';
             <div class="col-lg-4 col-md-6">
               <div class="tp-footer-widget mb-50">
                 <div class="tp-footer-logo">
-                  <span class="fw-bold fs-4" style="font-family: var(--tp-ff-heading);">THE AUTH FIT</span>
+                  <img src="assets/brand/logo.svg" alt="The Auth Fit" style="height: 34px; width: auto;" />
                 </div>
                 <p class="tp-footer-desc">Authentic fits, considered pieces - quality basics with finishing that holds up.</p>
               </div>
@@ -32,7 +32,7 @@ import { RouterLink } from '@angular/router';
                 </div>
               </div>
             </div>
-            <div class="col-lg-3 col-md-6">
+            <div class="col-lg-2 col-md-6">
               <div class="tp-footer-widget mb-50">
                 <h4 class="tp-footer-widget-title">My Account</h4>
                 <div class="tp-footer-widget-content">
@@ -45,7 +45,20 @@ import { RouterLink } from '@angular/router';
                 </div>
               </div>
             </div>
-            <div class="col-lg-3 col-md-6">
+            <div class="col-lg-2 col-md-6">
+              <div class="tp-footer-widget mb-50">
+                <h4 class="tp-footer-widget-title">Policies</h4>
+                <div class="tp-footer-widget-content">
+                  <ul class="list-unstyled">
+                    <li><a routerLink="/shipping-policy">Shipping</a></li>
+                    <li><a routerLink="/returns-policy">Returns &amp; refunds</a></li>
+                    <li><a routerLink="/privacy-policy">Privacy</a></li>
+                    <li><a routerLink="/terms">Terms &amp; conditions</a></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-2 col-md-6">
               <div class="tp-footer-widget mb-50">
                 <h4 class="tp-footer-widget-title">Stay in touch</h4>
                 <p class="small">Order confirmations are sent to your email and phone via SMS - no spam, just updates.</p>

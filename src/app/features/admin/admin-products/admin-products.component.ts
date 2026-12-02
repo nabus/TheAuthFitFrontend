@@ -1,9 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { UploadService } from '../../../core/services/upload.service';
+import { AdminAuthService } from '../../../core/services/admin-auth.service';
 
 interface AdminProductRow {
   id: string; sku: string; name: string; isActive: boolean;
@@ -34,9 +35,11 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
   template: `
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="tfa-display fs-3 mb-0">Products</h1>
-    <button class="btn tfa-btn-accent" (click)="startNew()">
-      {{ showForm && !editingId ? 'Close' : '+ Add product' }}
-    </button>
+    @if (isManager()) {
+      <button class="btn tfa-btn-accent" (click)="startNew()">
+        {{ showForm && !editingId ? 'Close' : '+ Add product' }}
+      </button>
+    }
   </div>
 
   @if (showForm) {
@@ -147,39 +150,122 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
     </div>
   }
 
+  <div class="rounded-3 p-3 mb-3" style="border:1px solid var(--tp-border-primary); background: #fff;">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small mb-1">Search</label>
+        <input class="form-control form-control-sm" placeholder="Name or SKU"
+               [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Status</label>
+        <select class="form-select form-select-sm" [ngModel]="activeFilter()" (ngModelChange)="activeFilter.set($event); goToPage(1)">
+          <option [ngValue]="undefined">All</option>
+          <option [ngValue]="true">Active</option>
+          <option [ngValue]="false">Inactive</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Brand</label>
+        <select class="form-select form-select-sm" [ngModel]="brandFilter()" (ngModelChange)="brandFilter.set($event); goToPage(1)">
+          <option [ngValue]="undefined">All brands</option>
+          @for (b of brandOptions(); track b.id) { <option [ngValue]="b.id">{{ b.name }}</option> }
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small mb-1">Category</label>
+        <select class="form-select form-select-sm" [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event); goToPage(1)">
+          <option [ngValue]="undefined">All categories</option>
+          @for (c of categoryOptions(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+        </select>
+      </div>
+      <div class="col-md-1">
+        <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()">Clear</button>
+      </div>
+    </div>
+  </div>
+
   <div class="tfa-card rounded-3 p-3">
     <table class="table mb-0">
       <thead><tr><th>SKU</th><th>Name</th><th>Brand</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead>
       <tbody>
-        @for (p of products(); track p.id) {
-          <tr>
-            <td>{{ p.sku }}</td>
-            <td>{{ p.name }}</td>
-            <td>{{ p.brandName || '-' }}</td>
-            <td>&#8377;{{ p.discountPrice || p.basePrice }}</td>
-            <td>{{ p.totalStock }}</td>
-            <td><span class="badge" [class.bg-success]="p.isActive" [class.bg-secondary]="!p.isActive">
-              {{ p.isActive ? 'Active' : 'Inactive' }}
-            </span></td>
-            <td><button class="btn btn-sm tfa-btn-outline" (click)="editProduct(p.id)">Edit</button></td>
-          </tr>
-        } @empty {
-          <tr><td colspan="7" class="text-muted">No products yet. Add your first product above.</td></tr>
+        @if (loadingProducts()) {
+          @for (i of skeletonRows; track i) {
+            <tr>
+              <td><div class="tfa-skeleton" style="width:70px; height:12px; border-radius:2px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:140px; height:12px; border-radius:2px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:80px; height:12px; border-radius:2px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:55px; height:12px; border-radius:2px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:35px; height:12px; border-radius:2px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:60px; height:18px; border-radius:10px;"></div></td>
+              <td><div class="tfa-skeleton" style="width:45px; height:22px; border-radius:2px;"></div></td>
+            </tr>
+          }
+        } @else {
+          @for (p of products(); track p.id) {
+            <tr>
+              <td>{{ p.sku }}</td>
+              <td>{{ p.name }}</td>
+              <td>{{ p.brandName || '-' }}</td>
+              <td>&#8377;{{ p.discountPrice || p.basePrice }}</td>
+              <td>{{ p.totalStock }}</td>
+              <td><span class="badge" [class.bg-success]="p.isActive" [class.bg-secondary]="!p.isActive">
+                {{ p.isActive ? 'Active' : 'Inactive' }}
+              </span></td>
+              <td>
+                @if (isManager()) {
+                  <button class="btn btn-sm tfa-btn-outline" (click)="editProduct(p.id)">Edit</button>
+                } @else {
+                  <span class="text-muted small">View only</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="text-muted">{{ searchTerm() || activeFilter() !== undefined || brandFilter() || categoryFilter() ? 'No products match these filters.' : 'No products yet. Add your first product above.' }}</td></tr>
+          }
         }
       </tbody>
     </table>
+
+    @if (totalCount() > 0) {
+      <div class="d-flex justify-content-between align-items-center pt-3 mt-2 border-top">
+        <span class="small text-muted">Showing {{ rangeStart() }}&ndash;{{ rangeEnd() }} of {{ totalCount() }}</span>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <span class="small">Page {{ page() }} of {{ totalPages() }}</span>
+          <button class="btn btn-sm btn-outline-secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </div>
+      </div>
+    }
   </div>
   `
 })
-export class AdminProductsComponent implements OnInit {
+export class AdminProductsComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private uploadService = inject(UploadService);
+  private adminAuth = inject(AdminAuthService);
+  isManager = this.adminAuth.isManager;
 
   products = signal<AdminProductRow[]>([]);
+  loadingProducts = signal(true);
+  readonly skeletonRows = Array.from({ length: 8 }, (_, i) => i);
   sizeOptions = signal<{ id: number; label: string }[]>([]);
   colorOptions = signal<{ id: number; label: string; swatchHex?: string }[]>([]);
   brandOptions = signal<{ id: number; name: string }[]>([]);
   categoryOptions = signal<{ id: number; name: string }[]>([]);
+
+  activeFilter = signal<boolean | undefined>(undefined);
+  brandFilter = signal<number | undefined>(undefined);
+  categoryFilter = signal<number | undefined>(undefined);
+  searchTerm = signal('');
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  readonly pageSize = 50;
+  page = signal(1);
+  totalCount = signal(0);
+  totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+  rangeStart = computed(() => this.totalCount() === 0 ? 0 : (this.page() - 1) * this.pageSize + 1);
+  rangeEnd = computed(() => Math.min(this.page() * this.pageSize, this.totalCount()));
 
   showForm = false;
   editingId: string | null = null;
@@ -203,8 +289,39 @@ export class AdminProductsComponent implements OnInit {
     this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/categories`).subscribe((r) => this.categoryOptions.set(r));
   }
 
+  ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
+
+  onSearchChange(value: string): void {
+    this.searchTerm.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.goToPage(1), 350);
+  }
+
+  clearFilters(): void {
+    this.activeFilter.set(undefined);
+    this.brandFilter.set(undefined);
+    this.categoryFilter.set(undefined);
+    this.searchTerm.set('');
+    this.goToPage(1);
+  }
+
+  goToPage(p: number): void {
+    this.page.set(Math.max(1, p));
+    this.loadProducts();
+  }
+
   loadProducts(): void {
-    this.http.get<AdminProductRow[]>(`${environment.apiBaseUrl}/admin/products`).subscribe((r) => this.products.set(r));
+    let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize);
+    if (this.activeFilter() !== undefined) params = params.set('isActive', this.activeFilter()!);
+    if (this.brandFilter()) params = params.set('brandId', this.brandFilter()!);
+    if (this.categoryFilter()) params = params.set('categoryId', this.categoryFilter()!);
+    if (this.searchTerm().trim()) params = params.set('search', this.searchTerm().trim());
+
+    this.loadingProducts.set(true);
+    this.http.get<{ items: AdminProductRow[]; totalCount: number }>(`${environment.apiBaseUrl}/admin/products`, { params }).subscribe({
+      next: (r) => { this.products.set(r.items); this.totalCount.set(r.totalCount); this.loadingProducts.set(false); },
+      error: () => this.loadingProducts.set(false)
+    });
   }
 
   startNew(): void {

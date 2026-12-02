@@ -2,7 +2,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
@@ -13,11 +12,10 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
 @Component({
   selector: 'tfa-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule],
   template: `
   <div class="container py-5" style="max-width: 560px;">
-    <a routerLink="/account" class="text-muted small">&larr; Back to my account</a>
-    <h1 class="fs-2 mt-3 mb-1" style="font-family: var(--tp-ff-heading);">My profile</h1>
+    <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">My profile</h1>
     <p class="text-muted mb-4">Keep your details up to date - your name appears on orders and deliveries.</p>
 
     @if (loading()) {

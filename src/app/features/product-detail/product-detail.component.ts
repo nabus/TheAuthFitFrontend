@@ -1,10 +1,14 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
-import { ProductDetail, ProductVariant } from '../../core/models/models';
+import { AuthService } from '../../core/services/auth.service';
+import { WishlistService } from '../../core/services/wishlist.service';
+import { environment } from '../../../environments/environment';
+import { ProductDetail, ProductVariant, ReferralSummary } from '../../core/models/models';
 import { RelatedProductsComponent } from '../../shared/components/related-products/related-products.component';
 import { ProductReviewsComponent } from '../../shared/components/product-reviews/product-reviews.component';
 
@@ -35,8 +39,9 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
   imports: [CommonModule, ProductReviewsComponent, RelatedProductsComponent],
   template: `
   @if (product(); as p) {
-    <section class="pt-95 pb-95">
+    <section class="pt-95 pb-95 tfa-pd-section">
       <div class="container">
+        <p class="tfa-pd-crumb">Shop @if (p.categoryNames.length) { / {{ p.categoryNames[0] }} }</p>
         <div class="row">
           <div class="col-lg-6">
             <div class="tp-product-details-thumb-wrapper">
@@ -49,6 +54,42 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
                    (click)="onGalleryClick()">
                 <img [src]="activeImage() || placeholderImg" [alt]="p.name" class="w-100"
                      style="aspect-ratio:1/1; object-fit:cover; user-select:none; -webkit-user-drag:none;" draggable="false" />
+
+                <div class="tfa-pd-share-wrap">
+                  <button type="button" class="tfa-pd-share tfa-tip" aria-label="Share" data-tip="Share"
+                          (click)="toggleShareMenu($event)">
+                    <i class="bi bi-share"></i>
+                  </button>
+                  @if (shareMenuOpen()) {
+                    <div class="tfa-share-menu" (click)="$event.stopPropagation()">
+                      <button type="button" class="tfa-share-menu-close" aria-label="Close" (click)="shareMenuOpen.set(false)">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                      <button type="button" class="tfa-share-menu-item" (click)="shareVia('email')">
+                        <i class="bi bi-envelope-fill"></i> Email
+                      </button>
+                      <button type="button" class="tfa-share-menu-item" (click)="shareVia('pinterest')">
+                        <i class="bi bi-pinterest"></i> Pinterest
+                      </button>
+                      <button type="button" class="tfa-share-menu-item" (click)="shareVia('facebook')">
+                        <i class="bi bi-facebook"></i> Facebook
+                      </button>
+                      <button type="button" class="tfa-share-menu-item" (click)="shareVia('x')">
+                        <i class="bi bi-twitter-x"></i> X
+                      </button>
+                      <button type="button" class="tfa-share-menu-item" (click)="copyShareLink()">
+                        <i class="bi bi-link-45deg"></i> Copy Link
+                      </button>
+                    </div>
+                  }
+                </div>
+
+                <button type="button" class="tfa-pd-wish tfa-tip" [class.tfa-pd-wish-active]="wishlisted()"
+                        [attr.aria-label]="wishlisted() ? 'Remove from wishlist' : 'Add to wishlist'"
+                        [attr.data-tip]="wishlisted() ? 'Remove from wishlist' : 'Add to wishlist'"
+                        (click)="toggleWishlist($event)">
+                  <i [class]="wishlisted() ? 'bi bi-heart-fill' : 'bi bi-heart'"></i>
+                </button>
 
                 @if (galleryImages().length > 1) {
                   <button type="button" class="btn btn-sm rounded-circle p-relative"
@@ -143,12 +184,63 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
                 <p class="tp-product-details-stock mb-10" [class.text-danger]="v.stockQty === 0">
                   {{ v.stockQty > 0 ? v.stockQty + ' in stock' : 'Out of stock in this size/color' }}
                 </p>
+                @if (v.stockQty === 0) {
+                  @if (notifySubscribed()) {
+                    <p class="small text-muted mb-10"><i class="bi bi-bell-fill"></i> We'll email you when this is back in stock.</p>
+                  } @else {
+                    <button type="button" class="btn btn-sm btn-outline-dark mb-10" [disabled]="notifying()" (click)="notifyMe(v.id)">
+                      <i class="bi bi-bell"></i> {{ notifying() ? 'Please wait...' : 'Notify me when back in stock' }}
+                    </button>
+                  }
+                }
               }
 
+              <!-- Delivery pincode check: persists in this browser (localStorage, not tied to
+                   the product) so it stays filled in and shows its last result across visits,
+                   until the shopper enters a different pincode - the check itself fires
+                   automatically as soon as the 6th digit is typed, no button to press. -->
+              <div class="tfa-pincode-check mb-15">
+                <label class="d-block small fw-bold mb-6">Check delivery availability</label>
+                <div class="d-flex align-items-center gap-2">
+                  <input type="text" inputmode="numeric" maxlength="6" placeholder="Pincode"
+                         class="form-control form-control-sm"
+                         style="max-width: 110px; height: 26px; padding: 2px 8px; font-size: 0.8rem;"
+                         [value]="pincodeInput()"
+                         (input)="onPincodeInput($event)" />
+                  @if (pincodeChecking()) {
+                    <span class="small text-muted">Checking...</span>
+                  }
+                </div>
+                @if (pincodeError(); as err) {
+                  <p class="small text-danger mt-6 mb-0">{{ err }}</p>
+                }
+                @if (pincodeResult(); as r) {
+                  @if (r.serviceable) {
+                    <p class="small text-success mt-6 mb-0">
+                      <i class="bi bi-check-circle-fill"></i> Delivers to {{ r.pincode }}
+                      @if (locationLabel(r); as loc) { ({{ loc }}) }
+                      @if (r.estimatedDelivery) { &middot; {{ r.estimatedDelivery }} }
+                      @if (r.codAvailable) { &middot; COD available }
+                    </p>
+                  } @else {
+                    <p class="small text-danger mt-6 mb-0">
+                      <i class="bi bi-x-circle-fill"></i> Sorry, we don't deliver to {{ r.pincode }}
+                      @if (locationLabel(r); as loc) { ({{ loc }}) }
+                      yet.
+                    </p>
+                  }
+                }
+              </div>
+
               <div class="tp-product-details-action-wrapper mt-20">
-                <div class="tp-product-details-add-to-cart mb-15 w-100">
+                <div class="tp-product-details-add-to-cart mb-15 w-100 d-flex gap-2">
+                  <button (click)="buyNow()"
+                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
+                          class="tp-product-details-add-to-cart-btn tfa-buy-now-btn w-100">
+                    {{ buyingNow() ? 'Please wait...' : 'Buy Now' }}
+                  </button>
                   <button (click)="addToCart()"
-                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding()"
+                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
                           class="tp-product-details-add-to-cart-btn w-100">
                     {{ adding() ? 'Adding...' : 'Add To Cart' }}
                   </button>
@@ -207,14 +299,140 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
       </div>
     }
   } @else {
-    <div class="container py-5"><p class="text-muted">Loading product...</p></div>
+    <!-- Mirrors the real layout above (image col + details col) so there's no shape shift
+         once the product loads - a plain "Loading..." line left the whole page blank and
+         jumping. Shimmer comes from the shared .tfa-skeleton class in styles.scss. -->
+    <section class="pt-95 pb-95 tfa-pd-section">
+      <div class="container">
+        <div class="tfa-pd-skel-crumb tfa-skeleton"></div>
+        <div class="row">
+          <div class="col-lg-6">
+            <div class="tfa-pd-skel-image tfa-skeleton"></div>
+          </div>
+          <div class="col-lg-6">
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:30%; height:14px; margin-bottom:1rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:70%; height:28px; margin-bottom:1rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:25%; height:22px; margin-bottom:1.5rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:100%; height:12px; margin-bottom:0.6rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:95%; height:12px; margin-bottom:0.6rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:60%; height:12px; margin-bottom:1.75rem;"></div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:20%; height:12px; margin-bottom:0.75rem;"></div>
+            <div class="d-flex gap-2 mb-4">
+              @for (i of [0, 1, 2, 3]; track i) {
+                <div class="tfa-pd-skel-swatch tfa-skeleton"></div>
+              }
+            </div>
+            <div class="tfa-pd-skel-line tfa-skeleton" style="width:160px; height:48px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   }
-  `
+  `,
+  styles: [`
+    /* Buy Now sits beside Add To Cart (same base theme button) but outlined rather than
+       filled, so the pair reads as "primary action / secondary action" instead of two
+       identical buttons competing for attention. */
+    .tfa-buy-now-btn {
+      background-color: transparent !important;
+      color: var(--tfa-ink, #1C1B17) !important;
+      border: 1px solid var(--tfa-ink, #1C1B17) !important;
+    }
+    .tfa-buy-now-btn:hover:not(:disabled) {
+      background-color: var(--tfa-ink, #1C1B17) !important;
+      color: #fff !important;
+    }
+    .tfa-pd-skel-crumb { width: 160px; height: 14px; margin-bottom: 1.25rem; border-radius: 2px; }
+    .tfa-pd-skel-image { aspect-ratio: 1 / 1; width: 100%; border-radius: 8px; }
+    .tfa-pd-skel-line { border-radius: 2px; }
+    .tfa-pd-skel-swatch { width: 36px; height: 36px; border-radius: 50%; }
+
+    /* Same plain-text breadcrumb style as the shop page's own .tfa-shop-crumb, so the two
+       pages read as one consistent pattern rather than two different breadcrumb designs. */
+    .tfa-pd-crumb { font-size: 0.85rem; color: #8a8980; margin-bottom: 1.25rem; }
+    /* .pt-95/.pb-95 are the theme's fixed-pixel spacing utilities (95px top/bottom) - more than
+       this page needs at any size, including desktop, where it still reads as a big empty run
+       between the header and the gallery. Angular's component-scoped attribute selector
+       outranks the theme's plain global class without needing !important. */
+    .tfa-pd-section { padding-top: 28px; padding-bottom: 28px; }
+    /* The theme makes the gallery column position:sticky (top:120px), meant for a page with
+       a long independently-scrolling text column. Here the two columns are about the same
+       height, so once the page scrolls even a little, the "stuck" image stays pinned to the
+       viewport while the text keeps scrolling normally - the brand/title row drifts above the
+       image's top edge, which is exactly the misalignment in the screenshot. Turning off the
+       sticky behavior keeps both columns moving together, so their tops stay level. */
+    .tp-product-details-thumb-wrapper { position: static; top: auto; }
+    .tfa-pd-wish {
+      position: absolute; right: 0.75rem; top: 0.75rem; z-index: 2;
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.9);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--tfa-ink, #1C1B17);
+      font-size: 1.1rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    .tfa-pd-wish-active { color: #C0392B; }
+    .tfa-pd-share-wrap {
+      position: absolute; right: calc(0.75rem + 46px); top: 0.75rem; z-index: 2;
+    }
+    .tfa-pd-share {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: rgba(255,255,255,0.9);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--tfa-ink, #1C1B17);
+      font-size: 1.05rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    /* Desktop-only fallback menu - only ever shown when the browser has no native Web Share
+       sheet to hand off to (see shareProduct/toggleShareMenu), so this never appears alongside
+       the mobile share sheet. */
+    .tfa-share-menu {
+      position: absolute; top: calc(100% + 8px); right: 0;
+      background: var(--tfa-paper, #fff);
+      border-radius: 10px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+      padding: 6px 0;
+      min-width: 170px;
+      z-index: 5;
+    }
+    .tfa-share-menu-close {
+      position: absolute; top: 6px; right: 8px;
+      width: 22px; height: 22px; border: none; background: transparent;
+      color: var(--tfa-ink, #1C1B17); font-size: 0.85rem;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .tfa-share-menu-item {
+      width: 100%; border: none; background: transparent; text-align: left;
+      padding: 8px 14px; font-size: 0.88rem; color: var(--tfa-ink, #1C1B17);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .tfa-share-menu-item:hover { background: var(--tfa-canvas, #F3F1EB); }
+    .tfa-share-menu-item i { font-size: 1rem; width: 18px; text-align: center; }
+    @media (max-width: 767px) {
+      .tfa-pd-section { padding-top: 28px; padding-bottom: 28px; }
+      /* The theme's title/price are sized for a desktop two-column layout (32px/24px) - too
+         large once the column is full phone width, where they wrap and dominate the screen. */
+      .tp-product-details-title { font-size: 22px; margin-bottom: 8px; }
+      .tp-product-details-price { font-size: 18px; }
+      .tp-product-details-category { font-size: 13px; }
+      /* The theme hardcodes a 50px margin-top on this wrapper once the two columns stack
+         (it's meant to clear the gallery's own sticky offset on tablet, not needed once the
+         image is simply full-width above the text) - that's the big image-to-text gap. */
+      .tp-product-details-wrapper { margin-top: 24px; }
+      .tp-product-details-thumb { margin-bottom: 14px !important; }
+      .tp-product-details-price-wrapper { margin-bottom: 12px !important; }
+      .tp-product-details-variation { margin-bottom: 18px; }
+    }
+  `]
 })
 export class ProductDetailComponent implements OnInit {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private productService = inject(ProductService);
   private cartService = inject(CartService);
+  private auth = inject(AuthService);
+  private wishlistSvc = inject(WishlistService);
+  private http = inject(HttpClient);
   private toastr = inject(ToastrService);
 
   product = signal<ProductDetail | null>(null);
@@ -222,7 +440,58 @@ export class ProductDetailComponent implements OnInit {
   selectedColorId = signal<number | null>(null);
   selectedSize = signal<string | null>(null);
   adding = signal(false);
+  buyingNow = signal(false);
   placeholderImg = 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=800&q=80';
+
+  // ---------- Back-in-stock notify ----------
+  notifySubscribed = signal(false);
+  notifying = signal(false);
+
+  // ---------- Delivery pincode check ----------
+  // Deliberately NOT per-product: a shopper's pincode is the same wherever they're browsing,
+  // so one check follows them from product to product (localStorage, this browser only) until
+  // they type a different pincode and check again - same idea as Amazon/Flipkart's delivery box.
+  private static readonly PINCODE_STORAGE_KEY = 'tfa-delivery-pincode';
+  pincodeInput = signal('');
+  pincodeChecking = signal(false);
+  pincodeError = signal<string | null>(null);
+  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null } | null>(null);
+
+  // ---------- Referral code (for sharing) ----------
+  // Only fetched when logged in - a signed-out visitor has no code of their own to earn
+  // commission on, so share links just go out plain for them (see buildShareUrl).
+  referralCode = signal<string | null>(null);
+
+  constructor() {
+    try {
+      const saved = localStorage.getItem(ProductDetailComponent.PINCODE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        this.pincodeInput.set(parsed.pincode ?? '');
+        this.pincodeResult.set(parsed);
+      }
+    } catch {
+      // Private browsing / blocked storage - just start with the box empty, not fatal.
+    }
+
+    if (this.auth.isLoggedIn()) {
+      this.http.get<ReferralSummary>(`${environment.apiBaseUrl}/referrals/me`).subscribe({
+        next: (r) => this.referralCode.set(r.code),
+        error: () => {} // Not critical - sharing still works fine without a referral code attached.
+      });
+    }
+
+    // Whenever the selected variant changes to an out-of-stock one, check (if logged in)
+    // whether the shopper already asked to be notified for it, so the button can read
+    // "We'll notify you" instead of inviting a duplicate subscribe call.
+    effect(() => {
+      const v = this.selectedVariant();
+      this.notifySubscribed.set(false);
+      if (!v || v.stockQty > 0 || !this.auth.isLoggedIn()) return;
+      this.http.get<{ subscribed: boolean }>(`${environment.apiBaseUrl}/stock-alerts/${v.id}`)
+        .subscribe({ next: (r) => this.notifySubscribed.set(r.subscribed), error: () => {} });
+    });
+  }
 
   // ---------- Swipe (gallery + zoom overlay) ----------
   private swipeStartX: number | null = null;
@@ -336,6 +605,39 @@ export class ProductDetailComponent implements OnInit {
     });
   }
 
+  /** Checks out this one variant on its own, the way Amazon's "Buy Now" works - independent
+   * of whatever's already in the shopper's actual cart, not merged with it. Uses a throwaway
+   * cart session (CartService.buyNow) rather than addItem()'s shared session, then passes
+   * that session id to checkout via a query param; CheckoutComponent uses it in place of the
+   * real cart session for the whole flow when present. Checkout itself is behind
+   * customerAuthGuard, so a signed-out shopper lands on login (with checkout + this param as
+   * the return URL) and comes back straight to paying for just this item. */
+  buyNow(): void {
+    const variant = this.selectedVariant();
+    if (!variant) return;
+    this.buyingNow.set(true);
+    this.cartService.buyNow(variant.id, 1).subscribe({
+      next: (sessionId) => { this.buyingNow.set(false); this.router.navigate(['/checkout'], { queryParams: { buyNowSession: sessionId } }); },
+      error: () => { this.buyingNow.set(false); this.toastr.error('Could not start checkout'); }
+    });
+  }
+
+  /** Subscribes the shopper to a back-in-stock alert for this out-of-stock variant - see
+   * StockAlertsController.Subscribe. The actual email is sent later by
+   * NotificationService.NotifyBackInStockAsync, triggered from admin the moment stock is
+   * replenished; nothing here sends anything itself. */
+  notifyMe(variantId: string): void {
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.notifying.set(true);
+    this.http.post(`${environment.apiBaseUrl}/stock-alerts`, { variantId }).subscribe({
+      next: () => { this.notifying.set(false); this.notifySubscribed.set(true); this.toastr.success("We'll email you when it's back in stock."); },
+      error: () => { this.notifying.set(false); this.toastr.error('Could not set up the alert. Please try again.'); }
+    });
+  }
+
   // ---------- Gallery navigation ----------
   goToIndex(i: number): void {
     const count = this.galleryImages().length;
@@ -353,6 +655,150 @@ export class ProductDetailComponent implements OnInit {
     event?.stopPropagation();
     this.goToIndex(this.activeIndex() - 1);
     this.resetZoomTransform();
+  }
+
+  wishlisted(): boolean {
+    const p = this.product();
+    return !!p && this.wishlistSvc.isSaved(p.id);
+  }
+
+  /** Stops the gallery's own click handler (which opens the zoom overlay) from also firing
+   * when the heart is tapped - same pattern as ProductCardComponent.toggleWishlist. */
+  toggleWishlist(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const p = this.product();
+    if (!p) return;
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    this.wishlistSvc.toggle(p.id);
+  }
+
+  // ---------- Share ----------
+  shareMenuOpen = signal(false);
+
+  /** Mobile browsers (and some desktop ones, e.g. Edge/Safari) support the Web Share API,
+   * which hands off to the OS's own native share sheet - the thing that lists WhatsApp,
+   * Instagram, Messages, etc. as installed apps. Where that's not available (most desktop
+   * browsers), this instead opens a small desktop-friendly menu (Email/Pinterest/Facebook/X/
+   * Copy Link) built below - see shareVia/copyShareLink. */
+  toggleShareMenu(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const p = this.product();
+    if (!p) return;
+
+    if (navigator.share) {
+      navigator.share({
+        title: p.name,
+        text: `Check out ${p.name} on TheAuthFit`,
+        url: this.buildShareUrl()
+      }).catch(() => {
+        // User backed out of the native share sheet, or the browser blocked it - nothing to do.
+      });
+      return;
+    }
+    this.shareMenuOpen.update((open) => !open);
+  }
+
+  /** The current product page's URL, with the shopper's own referral code attached as
+   * ?ref=CODE when they're logged in (referralCode is only ever populated in that case - see
+   * the constructor). ReferralService (app.component.ts) picks that param up for whoever
+   * opens the link, the same way it already does for the /shop?ref= links on the Refer &
+   * Earn page - so sharing a product this way can earn commission too, not just the generic
+   * shop link. Logged-out shoppers just get the plain product URL. */
+  private buildShareUrl(): string {
+    const url = new URL(window.location.href);
+    const code = this.referralCode();
+    if (code) url.searchParams.set('ref', code);
+    return url.toString();
+  }
+
+  /** Closes the desktop share menu on any click outside it - toggleShareMenu's own click is
+   * stopped from bubbling here by the (click)="$event.stopPropagation()" on the menu itself
+   * and the button's own event.stopPropagation(), so this only fires for clicks elsewhere. */
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.shareMenuOpen()) this.shareMenuOpen.set(false);
+  }
+
+  shareVia(network: 'email' | 'pinterest' | 'facebook' | 'x'): void {
+    const p = this.product();
+    if (!p) return;
+    const pageUrl = encodeURIComponent(this.buildShareUrl());
+    const text = encodeURIComponent(`Check out ${p.name} on TheAuthFit`);
+
+    if (network === 'email') {
+      window.location.href = `mailto:?subject=${encodeURIComponent(p.name)}&body=${text}%20${pageUrl}`;
+    } else {
+      const image = encodeURIComponent(this.activeImage() || '');
+      const shareUrl = network === 'pinterest'
+        ? `https://pinterest.com/pin/create/button/?url=${pageUrl}&media=${image}&description=${text}`
+        : network === 'facebook'
+          ? `https://www.facebook.com/sharer/sharer.php?u=${pageUrl}`
+          : `https://twitter.com/intent/tweet?url=${pageUrl}&text=${text}`;
+      window.open(shareUrl, '_blank', 'noopener,noreferrer,width=600,height=500');
+    }
+    this.shareMenuOpen.set(false);
+  }
+
+  copyShareLink(): void {
+    navigator.clipboard?.writeText(this.buildShareUrl())
+      .then(() => this.toastr.success('Link copied to clipboard'))
+      .catch(() => this.toastr.error('Could not copy the link'));
+    this.shareMenuOpen.set(false);
+  }
+
+  onPincodeInput(event: Event): void {
+    const digitsOnly = (event.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, 6);
+    this.pincodeInput.set(digitsOnly);
+    this.pincodeError.set(null);
+    // No "Check" button - the call fires itself the moment a valid 6-digit pincode is typed.
+    // Clearing/editing back below 6 digits just clears the stale result rather than erroring.
+    if (digitsOnly.length === 6) {
+      this.checkPincode();
+    } else {
+      this.pincodeResult.set(null);
+    }
+  }
+
+  /** Calls the serviceability endpoint and, on success, persists the pincode + result to
+   * localStorage so it's still shown (unchanged) next time this shopper opens any product
+   * page - only a fresh 6-digit entry overwrites it. See LookupController.PincodeServiceability /
+   * ShiprocketService.CheckServiceabilityAsync for how this is actually determined; City/State
+   * come from a separate free postal lookup the backend does alongside it (India Post, not
+   * Shiprocket) and can be null without affecting serviceable. */
+  private checkPincode(): void {
+    const pincode = this.pincodeInput();
+    this.pincodeChecking.set(true);
+    this.pincodeError.set(null);
+    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null }>(
+      `${environment.apiBaseUrl}/lookup/pincode-serviceability`, { params: { pincode } }
+    ).subscribe({
+      next: (r) => {
+        this.pincodeChecking.set(false);
+        const result = {
+          pincode, serviceable: r.serviceable, estimatedDelivery: r.estimatedDelivery,
+          codAvailable: r.codAvailable, city: r.city, state: r.state
+        };
+        this.pincodeResult.set(result);
+        try { localStorage.setItem(ProductDetailComponent.PINCODE_STORAGE_KEY, JSON.stringify(result)); } catch {}
+      },
+      error: (err) => {
+        this.pincodeChecking.set(false);
+        this.pincodeError.set(err?.error?.message ?? 'Could not check delivery for this pincode right now.');
+      }
+    });
+  }
+
+  /** "Mumbai, Maharashtra" / "Mumbai" / "Maharashtra" / '' depending on what the location
+   * lookup actually found - @if in the template treats the empty string as falsy, so this
+   * doubles as the "don't show a location line at all" case. */
+  locationLabel(r: { city: string | null; state: string | null }): string {
+    if (r.city && r.state) return `${r.city}, ${r.state}`;
+    return r.city || r.state || '';
   }
 
   onGalleryClick(): void {
