@@ -19,7 +19,7 @@ import { NavigationHistoryService } from '../../../core/services/navigation-hist
   selector: 'tfa-back-button',
   standalone: true,
   template: `
-    @if (navHistory.canGoBack() && navHistory.currentUrl() !== '/' && !isAdminRoute()) {
+    @if (navHistory.canGoBack() && !isHomeRoute() && !isAdminRoute()) {
       <button type="button" class="tfa-fab-back" (click)="navHistory.goBack()" aria-label="Go back">
         <i class="bi bi-arrow-left"></i>
       </button>
@@ -61,5 +61,11 @@ export class BackButtonComponent {
 
   isAdminRoute(): boolean {
     return this.navHistory.currentUrl().startsWith('/secure-admin');
+  }
+
+  /** Compares path only, ignoring any query string (e.g. "/?orderConfirmed=1" after a
+   *  checkout redirect still counts as home, so the back button stays hidden there too). */
+  isHomeRoute(): boolean {
+    return this.navHistory.currentUrl().split('?')[0] === '/';
   }
 }

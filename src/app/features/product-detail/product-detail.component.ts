@@ -683,19 +683,42 @@ export class ProductDetailComponent implements OnInit {
    * which hands off to the OS's own native share sheet - the thing that lists WhatsApp,
    * Instagram, Messages, etc. as installed apps. Where that's not available (most desktop
    * browsers), this instead opens a small desktop-friendly menu (Email/Pinterest/Facebook/X/
-   * Copy Link) built below - see shareVia/copyShareLink. */
-  toggleShareMenu(event: Event): void {
+   * Copy Link) built below - see shareVia/copyShareLink.
+   *
+   * Attaching the actual photo (not just a link) needs the Web Share API's file-sharing
+   * support (navigator.canShare({files})) - fetches the currently shown product photo as a
+   * blob and hands it to the share sheet alongside the title/text/url, so WhatsApp/Instagram/
+   * etc. get the real image to post, not just a link they'd have to tap through. Falls back
+   * to a plain link share if the device doesn't support file-sharing or the fetch fails. */
+  async toggleShareMenu(event: Event): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
     const p = this.product();
     if (!p) return;
 
     if (navigator.share) {
-      navigator.share({
+      const shareData: ShareData = {
         title: p.name,
         text: `Check out ${p.name} on TheAuthFit`,
         url: this.buildShareUrl()
-      }).catch(() => {
+      };
+
+      const imageUrl = this.activeImage();
+      if (imageUrl && navigator.canShare) {
+        try {
+          const response = await fetch(imageUrl);
+          const blob = await response.blob();
+          const file = new File([blob], 'product.jpg', { type: blob.type || 'image/jpeg' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ ...shareData, files: [file] }).catch(() => {});
+            return;
+          }
+        } catch {
+          // Couldn't fetch or attach the image - fall through to a plain link share below.
+        }
+      }
+
+      navigator.share(shareData).catch(() => {
         // User backed out of the native share sheet, or the browser blocked it - nothing to do.
       });
       return;
