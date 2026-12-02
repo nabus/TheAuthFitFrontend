@@ -34,9 +34,16 @@ const CATEGORIES = [
     <div class="tfa-filters-trigger">
       <button type="button" class="tfa-filters-btn" data-bs-toggle="offcanvas" data-bs-target="#tfaShopFilters" aria-controls="tfaShopFilters">
         <i class="bi bi-sliders"></i> Filters
-        @if (category() || inStockOnly) { <span class="tfa-filters-dot"></span> }
+        @if (category() || hasActiveFilters()) { <span class="tfa-filters-dot"></span> }
       </button>
     </div>
+
+    @if (hasActiveFilters()) {
+      <div class="tfa-active-filters">
+        <span>Showing filtered results</span>
+        <button type="button" class="tfa-clear-filters" (click)="clearFilters()">Remove filters</button>
+      </div>
+    }
 
     <ng-template #filtersTpl>
       <div class="tfa-filter-group">
@@ -88,7 +95,7 @@ const CATEGORIES = [
       <div class="tfa-filter-group">
         <h2 class="tfa-filter-title">Availability</h2>
         <label class="tfa-filter-check">
-          <input type="checkbox" [(ngModel)]="inStockOnly" (ngModelChange)="fetch()" />
+          <input type="checkbox" [(ngModel)]="inStockOnly" (ngModelChange)="onInStockChange()" />
           In stock only
         </label>
       </div>
@@ -257,6 +264,24 @@ const CATEGORIES = [
     .tfa-filters-offcanvas .offcanvas-header { border-bottom: 1px solid var(--tfa-line, #D9D3C5); }
     .tfa-filters-offcanvas .tfa-filter-group:first-child { margin-top: 0.5rem; }
 
+    .tfa-active-filters {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.85rem;
+      color: #6b6a63;
+      margin-bottom: 1.25rem;
+    }
+    .tfa-clear-filters {
+      border: none;
+      background: transparent;
+      padding: 0;
+      font-size: 0.85rem;
+      color: var(--tfa-moss, #4A5A3F);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
     .tfa-empty { padding: 4rem 0; text-align: center; color: #6b6a63; }
     .tfa-empty h3 { font-weight: 600; color: var(--tfa-ink, #1C1B17); margin-bottom: 0.5rem; }
 
@@ -302,21 +327,62 @@ export class ShopComponent implements OnInit, OnDestroy {
   selectedColorIds = new Set<number>();
   private priceDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // Price range restored from the URL on first load (e.g. the router re-creating this
+  // component when the shopper comes back from a product page) - null means "no restore
+  // pending, use the real min/max once they load". Cleared on a genuine category/search change.
+  private urlMinPrice: number | null = null;
+  private urlMaxPrice: number | null = null;
+  // True once this component instance has handled its first queryParamMap emission. Lets
+  // ngOnInit tell "the shopper picked a new category/search" apart from "we just pushed our
+  // own filter state into the URL" (see syncFiltersToUrl) - without this, persisting a filter
+  // to the URL would re-trigger this same subscribe and reset everything right back.
+  private initialLoadDone = false;
+
   activeCategoryLabel(): string | undefined {
     return this.categories.find((c) => c.slug === this.category())?.label;
   }
 
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
-      this.category.set(params.get('category') ?? undefined);
-      this.search.set(params.get('search') ?? '');
-      // Lets a link carry a pre-picked color straight in - e.g. clicking a color suggestion
-      // in the header search's typeahead navigates here with ?colors=<id>.
+      const nextCategory = params.get('category') ?? undefined;
+      const nextSearch = params.get('search') ?? '';
+      const isFirstLoad = !this.initialLoadDone;
+      const categoryOrSearchChanged = nextCategory !== this.category() || nextSearch !== this.search();
+      this.category.set(nextCategory);
+      this.search.set(nextSearch);
+
+      if (!isFirstLoad && !categoryOrSearchChanged) {
+        // A query-param change we triggered ourselves (persisting price/color/in-stock to the
+        // URL) with no real category/search change - already applied in memory, nothing to redo.
+        return;
+      }
+      this.initialLoadDone = true;
+
+      // Colors: on first load (including the router simply re-creating this component when the
+      // shopper comes back from a product page) restore whatever was last persisted to the URL.
+      // Also covers a link that arrives with ?colors=<id>, e.g. the header search's color suggestion.
       const colorsParam = params.get('colors');
       const urlColorIds = colorsParam
         ? colorsParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
         : [];
-      this.loadFilterOptions(urlColorIds);
+      this.selectedColorIds = new Set(urlColorIds);
+
+      if (isFirstLoad) {
+        const minParam = params.get('minPrice');
+        const maxParam = params.get('maxPrice');
+        this.urlMinPrice = minParam != null && minParam !== '' ? Number(minParam) : null;
+        this.urlMaxPrice = maxParam != null && maxParam !== '' ? Number(maxParam) : null;
+        this.inStockOnly = params.get('inStock') === '1';
+      } else {
+        // A fresh category/search context can have an entirely different price range, so an
+        // old selection wouldn't make sense carried over (e.g. a color Women's wear doesn't
+        // come in) - reset rather than restore.
+        this.urlMinPrice = null;
+        this.urlMaxPrice = null;
+        this.inStockOnly = false;
+      }
+
+      this.loadFilterOptions();
     });
   }
 
@@ -328,25 +394,21 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.router.navigate(['/shop'], { queryParams: slug ? { category: slug } : {} });
   }
 
-  /// A fresh category/search context can have an entirely different price range and set of
-  /// colors, so this resets the price slider before fetching - an old selection (e.g. a color
-  /// Women's wear doesn't come in) wouldn't make sense carried over into a different category.
-  /// Colors are reset to urlColorIds rather than always cleared, so a link that arrives with
-  /// ?colors=<id> (e.g. from the header search's color suggestion) pre-ticks that checkbox
-  /// instead of immediately clearing it again.
-  private loadFilterOptions(urlColorIds: number[] = []): void {
+  private loadFilterOptions(): void {
     this.productService.filterOptions({ category: this.category(), search: this.search() }).subscribe({
       next: (opts) => {
         this.filterOptions.set(opts);
-        this.priceMinInput = opts.minPrice;
-        this.priceMaxInput = opts.maxPrice;
-        this.selectedColorIds = new Set(urlColorIds);
+        this.priceMinInput = this.urlMinPrice != null
+          ? Math.max(opts.minPrice, Math.min(this.urlMinPrice, opts.maxPrice))
+          : opts.minPrice;
+        this.priceMaxInput = this.urlMaxPrice != null
+          ? Math.min(opts.maxPrice, Math.max(this.urlMaxPrice, opts.minPrice))
+          : opts.maxPrice;
         this.filterOptionsLoaded = true;
         this.fetch();
       },
       error: () => {
         this.filterOptionsLoaded = false;
-        this.selectedColorIds = new Set(urlColorIds);
         this.fetch();
       }
     });
@@ -378,13 +440,60 @@ export class ShopComponent implements OnInit, OnDestroy {
   /// call on every pixel of movement, only once the user pauses.
   private schedulePriceFetch(): void {
     clearTimeout(this.priceDebounceTimer);
-    this.priceDebounceTimer = setTimeout(() => this.fetch(), 350);
+    this.priceDebounceTimer = setTimeout(() => {
+      this.fetch();
+      this.syncFiltersToUrl();
+    }, 350);
   }
 
   toggleColor(colorId: number): void {
     if (this.selectedColorIds.has(colorId)) this.selectedColorIds.delete(colorId);
     else this.selectedColorIds.add(colorId);
     this.fetch();
+    this.syncFiltersToUrl();
+  }
+
+  onInStockChange(): void {
+    this.fetch();
+    this.syncFiltersToUrl();
+  }
+
+  /// Mirrors the current price/color/in-stock selection into the URL (merged with the existing
+  /// category/search params, replacing the current history entry rather than pushing a new one
+  /// per change) so the filters survive Angular destroying and recreating this component - e.g.
+  /// when the shopper opens a product from the grid and then comes back.
+  private syncFiltersToUrl(): void {
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        minPrice: this.filterOptionsLoaded ? this.priceMinInput : null,
+        maxPrice: this.filterOptionsLoaded ? this.priceMaxInput : null,
+        colors: this.selectedColorIds.size > 0 ? Array.from(this.selectedColorIds).join(',') : null,
+        inStock: this.inStockOnly ? '1' : null
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
+  /// True once the shopper has narrowed results beyond the plain category/search view - drives
+  /// the "Showing filtered results" bar and its "Remove filters" action, plus the dot on the
+  /// mobile Filters button. Category itself isn't counted here: it's page context (already shown
+  /// in the breadcrumb/title), not a filter chip to clear.
+  hasActiveFilters(): boolean {
+    if (this.selectedColorIds.size > 0 || this.inStockOnly) return true;
+    const opts = this.filterOptions();
+    return this.filterOptionsLoaded && (this.priceMinInput > opts.minPrice || this.priceMaxInput < opts.maxPrice);
+  }
+
+  clearFilters(): void {
+    this.selectedColorIds.clear();
+    this.inStockOnly = false;
+    const opts = this.filterOptions();
+    this.priceMinInput = opts.minPrice;
+    this.priceMaxInput = opts.maxPrice;
+    this.fetch();
+    this.syncFiltersToUrl();
   }
 
   fetch(): void {
