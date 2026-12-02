@@ -169,10 +169,14 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
                     <h4 class="tp-product-details-variation-title">Size:</h4>
                     <div class="tp-product-details-variation-list">
                       @for (s of sizeOptions(); track s) {
+                        <!-- Not disabled: an out-of-stock size stays clickable (just greyed out
+                             via .tfa-size-unavailable) so the shopper can select it and reach
+                             the "Out of stock in this size" message + Notify me button below,
+                             same as picking a zero-stock color already lets them do. -->
                         <button type="button"
                                 class="tp-size-variation-btn"
                                 [class.active]="selectedSize() === s"
-                                [disabled]="!isSizeAvailable(s)"
+                                [class.tfa-size-unavailable]="!isSizeAvailable(s)"
                                 (click)="selectedSize.set(s)">{{ s }}</button>
                       }
                     </div>
@@ -342,6 +346,13 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
       background-color: var(--tfa-ink, #1C1B17) !important;
       color: #fff !important;
     }
+    /* Greyed-out + strikethrough reads as "pick me to see why not", not "broken button" -
+       the point is to invite the tap toward the Notify me flow rather than look disabled. */
+    .tfa-size-unavailable {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+
     .tfa-pd-skel-crumb { width: 160px; height: 14px; margin-bottom: 1.25rem; border-radius: 2px; }
     .tfa-pd-skel-image { aspect-ratio: 1 / 1; width: 100%; border-radius: 8px; }
     .tfa-pd-skel-line { border-radius: 2px; }
