@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
@@ -196,6 +196,21 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
                       <i class="bi bi-bell"></i> {{ notifying() ? 'Please wait...' : 'Notify me when back in stock' }}
                     </button>
                   }
+                }
+              } @else if (selectedSize()) {
+                <!-- selectedVariant() found no row at all for this size+color combo - this size
+                     was never offered in this color (a catalog gap, not a stock-out). There's no
+                     variant id to run the regular stock alert against, so this uses the separate
+                     "variant availability" subscription instead (see notifyVariantAvailability). -->
+                <p class="tp-product-details-stock mb-10 text-danger">
+                  {{ colorOptions().length > 0 ? 'Not available in this color.' : 'Not available in this size.' }}
+                </p>
+                @if (variantAvailabilitySubscribed()) {
+                  <p class="small text-muted mb-10"><i class="bi bi-bell-fill"></i> We'll email you if it becomes available.</p>
+                } @else {
+                  <button type="button" class="btn btn-sm btn-outline-dark mb-10" [disabled]="notifyingVariantAvailability()" (click)="notifyVariantAvailability()">
+                    <i class="bi bi-bell"></i> {{ notifyingVariantAvailability() ? 'Please wait...' : 'Notify me if this becomes available' }}
+                  </button>
                 }
               }
 
@@ -458,6 +473,10 @@ export class ProductDetailComponent implements OnInit {
   notifySubscribed = signal(false);
   notifying = signal(false);
 
+  // ---------- Variant-availability notify (size/color combo that has no variant row yet) ----------
+  variantAvailabilitySubscribed = signal(false);
+  notifyingVariantAvailability = signal(false);
+
   // ---------- Delivery pincode check ----------
   // Deliberately NOT per-product: a shopper's pincode is the same wherever they're browsing,
   // so one check follows them from product to product (localStorage, this browser only) until
@@ -501,6 +520,21 @@ export class ProductDetailComponent implements OnInit {
       if (!v || v.stockQty > 0 || !this.auth.isLoggedIn()) return;
       this.http.get<{ subscribed: boolean }>(`${environment.apiBaseUrl}/stock-alerts/${v.id}`)
         .subscribe({ next: (r) => this.notifySubscribed.set(r.subscribed), error: () => {} });
+    });
+
+    // Same idea as above, but for a size that has no variant row at all for the selected color
+    // (selectedVariant() is undefined even though a size is picked) - checks the separate
+    // variant-availability subscription instead.
+    effect(() => {
+      const p = this.product();
+      const size = this.selectedSize();
+      this.variantAvailabilitySubscribed.set(false);
+      if (!p || !size || this.selectedVariant() || !this.auth.isLoggedIn()) return;
+      const colorId = this.selectedColorId();
+      let params = new HttpParams().set('productId', p.id).set('size', size);
+      if (colorId != null) params = params.set('colorLookupId', colorId);
+      this.http.get<{ subscribed: boolean }>(`${environment.apiBaseUrl}/stock-alerts/variant-availability`, { params })
+        .subscribe({ next: (r) => this.variantAvailabilitySubscribed.set(r.subscribed), error: () => {} });
     });
   }
 
@@ -646,6 +680,29 @@ export class ProductDetailComponent implements OnInit {
     this.http.post(`${environment.apiBaseUrl}/stock-alerts`, { variantId }).subscribe({
       next: () => { this.notifying.set(false); this.notifySubscribed.set(true); this.toastr.success("We'll email you when it's back in stock."); },
       error: () => { this.notifying.set(false); this.toastr.error('Could not set up the alert. Please try again.'); }
+    });
+  }
+
+  /// Same flow as notifyMe, but for a size/color combination with no variant row yet (there's
+  /// no variantId to call the regular stock-alerts endpoint with).
+  notifyVariantAvailability(): void {
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    const p = this.product();
+    const size = this.selectedSize();
+    if (!p || !size) return;
+
+    this.notifyingVariantAvailability.set(true);
+    this.http.post(`${environment.apiBaseUrl}/stock-alerts/variant-availability`,
+      { productId: p.id, size, colorLookupId: this.selectedColorId() }).subscribe({
+      next: () => {
+        this.notifyingVariantAvailability.set(false);
+        this.variantAvailabilitySubscribed.set(true);
+        this.toastr.success("We'll email you if it becomes available.");
+      },
+      error: () => { this.notifyingVariantAvailability.set(false); this.toastr.error('Could not set up the alert. Please try again.'); }
     });
   }
 
