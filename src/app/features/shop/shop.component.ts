@@ -212,6 +212,11 @@ const CATEGORIES = [
       width: 16px; height: 16px; border-radius: 50%;
       background: var(--tfa-ink, #1C1B17);
       cursor: pointer; pointer-events: auto;
+      /* Chrome doesn't auto-center a custom thumb on a custom-height track the way Firefox
+         does - without this, the thumb aligns to the track's top edge instead of its middle,
+         which is why both circles sat above the line. Centers it: (track height 3px -
+         thumb height 16px) / 2. */
+      margin-top: -6.5px;
     }
     .tfa-price-thumb::-moz-range-thumb {
       width: 16px; height: 16px; border-radius: 50%; border: none;
