@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AdminNotificationsService } from '../../../core/services/admin-notifications.service';
+import { AdminAuthService } from '../../../core/services/admin-auth.service';
 
 /**
  * Thin bar pinned above the admin sidebar+content (see AdminShellComponent). One icon per kind
@@ -50,6 +51,15 @@ import { AdminNotificationsService } from '../../../core/services/admin-notifica
       <i class="bi bi-people-fill" style="color:#6f42c1;"></i>
       @if (count(summary()?.payoutsReadyCount)) { <span class="tfa-notif-badge" style="background:#6f42c1;">{{ badgeText(summary()!.payoutsReadyCount) }}</span> }
     </button>
+
+    <!-- Last in this flex row (justify-content-end), so it sits at the far right with the
+         notification icons pushed to its left - lives in the always-visible top bar rather
+         than the sidebar, since the sidebar's own Log out button can end up below the fold
+         on a short window. -->
+    <div class="tfa-notif-divider"></div>
+    <button type="button" class="tfa-notif-btn tfa-tip" data-tip="Log out" (click)="logout()">
+      <i class="bi bi-box-arrow-right" style="color:#495057;"></i>
+    </button>
   </div>
   `,
   styles: [`
@@ -65,11 +75,13 @@ import { AdminNotificationsService } from '../../../core/services/admin-notifica
       color: #fff; font-size: 10px; font-weight: 700; line-height: 1;
       border-radius: 999px; padding: 3px 5px; min-width: 16px; text-align: center;
     }
+    .tfa-notif-divider { width: 1px; height: 22px; background: rgba(0,0,0,0.1); margin: 0 4px; }
   `]
 })
 export class AdminNotificationBarComponent implements OnInit, OnDestroy {
   notifications = inject(AdminNotificationsService);
   private router = inject(Router);
+  private adminAuth = inject(AdminAuthService);
 
   summary = this.notifications.summary;
 
@@ -97,5 +109,10 @@ export class AdminNotificationBarComponent implements OnInit, OnDestroy {
   go(path: string, markErrorsSeen = false): void {
     if (markErrorsSeen) this.notifications.markErrorsSeen();
     this.router.navigateByUrl(path);
+  }
+
+  logout(): void {
+    this.adminAuth.logout();
+    this.router.navigate(['/secure-admin/login']);
   }
 }
