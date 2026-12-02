@@ -38,13 +38,6 @@ const CATEGORIES = [
       </button>
     </div>
 
-    @if (hasActiveFilters()) {
-      <div class="tfa-active-filters">
-        <span>Showing filtered results</span>
-        <button type="button" class="tfa-clear-filters" (click)="clearFilters()">Remove filters</button>
-      </div>
-    }
-
     <ng-template #filtersTpl>
       <div class="tfa-filter-group">
         <h2 class="tfa-filter-title">Category</h2>
@@ -124,6 +117,13 @@ const CATEGORIES = [
       </div>
 
       <div class="tfa-shop-main">
+        @if (hasActiveFilters()) {
+          <div class="tfa-active-filters">
+            <span>Showing filtered results</span>
+            <button type="button" class="tfa-clear-filters" (click)="clearFilters()">Remove filters</button>
+          </div>
+        }
+
         @if (loading()) {
           <div class="row g-3 g-sm-4">
             @for (i of skeletonSlots; track i) {
