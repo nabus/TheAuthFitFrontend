@@ -8,8 +8,14 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
   standalone: true,
   imports: [RouterLink, RouterLinkActive, RouterOutlet, AdminNotificationBarComponent],
   template: `
-  <div class="d-flex" style="min-height:100vh;">
-    <aside class="tfa-navbar p-3 d-flex flex-column" style="width:240px; height:100vh; position:sticky; top:0;">
+  <!-- Fixed to exactly the viewport height with overflow hidden on the row itself, so the
+       sidebar (a flex item, stretches to fill it by default) and the main content area each
+       get their own independent scrollbar instead of the whole page scrolling. That's what
+       guarantees the sidebar - and the Log out button pinned at its bottom - always fits
+       inside the visible window: it was previously sized off position:sticky + 100vh, which
+       depends on exact viewport math and could leave the button just past the fold. -->
+  <div class="d-flex" style="height:100vh; overflow:hidden;">
+    <aside class="tfa-navbar p-3 d-flex flex-column" style="width:240px;">
       <div class="tfa-display fs-5 text-white mb-1">TFA Admin</div>
       @if (!adminAuth.isManager()) {
         <div class="small text-white-50 mb-3"><i class="bi bi-eye"></i> Support (view only)</div>
@@ -57,7 +63,7 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
         <i class="bi bi-box-arrow-right me-1"></i>Log out
       </button>
     </aside>
-    <main class="flex-grow-1" style="background: var(--tfa-bg);">
+    <main class="flex-grow-1" style="background: var(--tfa-bg); overflow-y:auto;">
       <tfa-admin-notification-bar></tfa-admin-notification-bar>
       <div class="p-4">
         <router-outlet></router-outlet>
