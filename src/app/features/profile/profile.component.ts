@@ -21,37 +21,41 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
     @if (loading()) {
       <p class="text-muted">Loading...</p>
     } @else {
-      <div class="mb-3">
-        <label class="form-label">Phone number</label>
-        <input class="form-control" [value]="phone" disabled />
-        <div class="form-text">This is your sign-in number, so it can't be changed here.</div>
-      </div>
+      <form (ngSubmit)="save()">
+        <div class="mb-3">
+          <label class="form-label">Phone number</label>
+          <input class="form-control" [value]="phone" disabled />
+          <div class="form-text">This is your sign-in number, so it can't be changed here.</div>
+        </div>
 
-      <div class="mb-3">
-        <label class="form-label">Full name <span class="text-danger">*</span></label>
-        <input class="form-control" [(ngModel)]="fullName" maxlength="200" autocomplete="name" />
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Full name <span class="text-danger">*</span></label>
+          <input class="form-control" [class.is-invalid]="nameError()" [(ngModel)]="fullName" name="fullName" maxlength="200" autocomplete="name" />
+          @if (nameError()) { <div class="invalid-feedback d-block">{{ nameError() }}</div> }
+        </div>
 
-      <div class="mb-3">
-        <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
-        <input class="form-control" type="email" [(ngModel)]="email" maxlength="200" placeholder="you@example.com" autocomplete="email" />
-      </div>
+        <div class="mb-3">
+          <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
+          <input class="form-control" [class.is-invalid]="emailError()" type="email" [(ngModel)]="email" name="email" maxlength="200" autocomplete="email" />
+          @if (emailError()) { <div class="invalid-feedback d-block">{{ emailError() }}</div> }
+        </div>
 
-      <div class="mb-4">
-        <label class="form-label">Gender <span class="text-muted small">(optional)</span></label>
-        <select class="form-select" [(ngModel)]="gender">
-          <option value="">Prefer not to say</option>
-          <option value="MALE">Male</option>
-          <option value="FEMALE">Female</option>
-          <option value="OTHER">Other</option>
-        </select>
-      </div>
+        <div class="mb-4">
+          <label class="form-label">Gender <span class="text-muted small">(optional)</span></label>
+          <select class="form-select" [(ngModel)]="gender" name="gender">
+            <option value="">Prefer not to say</option>
+            <option value="MALE">Male</option>
+            <option value="FEMALE">Female</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </div>
 
-      @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+        @if (error()) { <p class="text-danger small">{{ error() }}</p> }
 
-      <button class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving() || fullName.trim().length < 2" (click)="save()">
-        {{ saving() ? 'Saving...' : 'Save changes' }}
-      </button>
+        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving()">
+          {{ saving() ? 'Saving...' : 'Save changes' }}
+        </button>
+      </form>
     }
   </div>
   `
@@ -64,6 +68,8 @@ export class ProfileComponent implements OnInit {
   loading = signal(true);
   saving = signal(false);
   error = signal('');
+  nameError = signal('');
+  emailError = signal('');
 
   phone = '';
   fullName = '';
@@ -83,11 +89,30 @@ export class ProfileComponent implements OnInit {
     });
   }
 
+  private readonly emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   save(): void {
-    this.saving.set(true);
     this.error.set('');
+    this.nameError.set('');
+    this.emailError.set('');
+
+    const name = this.fullName.trim();
+    if (name.length < 2) {
+      this.nameError.set('Enter your full name.');
+    }
+
+    const email = this.email.trim();
+    if (email.length > 0 && !this.emailPattern.test(email)) {
+      this.emailError.set('Enter a valid email address.');
+    }
+
+    if (this.nameError() || this.emailError()) {
+      return;
+    }
+
+    this.saving.set(true);
     this.http.put<Profile>(`${environment.apiBaseUrl}/account/profile`, {
-      fullName: this.fullName, email: this.email, gender: this.gender
+      fullName: name, email: email, gender: this.gender
     }).subscribe({
       next: (p) => {
         this.saving.set(false);

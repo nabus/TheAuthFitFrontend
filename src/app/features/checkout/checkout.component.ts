@@ -34,6 +34,7 @@ interface SavedAddress {
   <div class="container py-5" style="max-width: 1040px;">
     <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Checkout</h1>
 
+    <form (ngSubmit)="placeOrder()">
     <div class="row g-4">
     <div class="col-lg-7">
 
@@ -60,13 +61,23 @@ interface SavedAddress {
 
       @if (showNewAddressForm()) {
         <div class="row g-3">
-          <div class="col-12"><input class="form-control" placeholder="Address line 1" [(ngModel)]="address.line1" /></div>
-          <div class="col-12"><input class="form-control" placeholder="Address line 2 (optional)" [(ngModel)]="address.line2" /></div>
-          <div class="col-md-4"><input class="form-control" placeholder="City" [(ngModel)]="address.city" /></div>
-          <div class="col-md-4"><input class="form-control" placeholder="State" [(ngModel)]="address.state" /></div>
+          <div class="col-12">
+            <input class="form-control" [class.is-invalid]="fieldErrors().line1" placeholder="Address line 1 *" name="line1" [(ngModel)]="address.line1" />
+            @if (fieldErrors().line1) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().line1 }}</p> }
+          </div>
+          <div class="col-12"><input class="form-control" placeholder="Address line 2 (optional)" name="line2" [(ngModel)]="address.line2" /></div>
           <div class="col-md-4">
-            <input class="form-control" placeholder="Pincode" inputmode="numeric" maxlength="6"
+            <input class="form-control" [class.is-invalid]="fieldErrors().city" placeholder="City *" name="city" [(ngModel)]="address.city" />
+            @if (fieldErrors().city) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().city }}</p> }
+          </div>
+          <div class="col-md-4">
+            <input class="form-control" [class.is-invalid]="fieldErrors().state" placeholder="State *" name="state" [(ngModel)]="address.state" />
+            @if (fieldErrors().state) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().state }}</p> }
+          </div>
+          <div class="col-md-4">
+            <input class="form-control" [class.is-invalid]="fieldErrors().pincode" placeholder="Pincode *" inputmode="numeric" maxlength="6" name="pincode"
                    [ngModel]="address.pincode" (ngModelChange)="onPincodeChange($event)" />
+            @if (fieldErrors().pincode) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().pincode }}</p> }
             @if (pincodeChecking()) {
               <p class="small text-muted mt-1 mb-0">Checking delivery...</p>
             }
@@ -104,7 +115,7 @@ interface SavedAddress {
 
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
       <h2 class="fs-5 mb-3">Referral code <span class="small text-muted fw-normal">(optional)</span></h2>
-      <input class="form-control" placeholder="Enter a referral code" [(ngModel)]="referralCode" style="text-transform: uppercase; max-width: 280px;" />
+      <input class="form-control" placeholder="Enter a referral code" name="referralCode" [(ngModel)]="referralCode" style="text-transform: uppercase; max-width: 280px;" />
     </div>
 
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
@@ -138,13 +149,14 @@ interface SavedAddress {
 
     @if (error()) { <p class="text-danger">{{ error() }}</p> }
 
-    <button class="tp-btn tp-btn-2 w-100 py-3" [disabled]="placing() || !addressComplete()" (click)="placeOrder()">
+    <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="placing()">
       {{ placing() ? 'Processing...' : 'Pay ₹' + (quote()?.total ?? cart.summary()?.subtotal ?? 0 | number:'1.2-2') }}
     </button>
 
     </div>
     </div>
     </div>
+    </form>
   </div>
   `
 })
@@ -182,6 +194,10 @@ export class CheckoutComponent implements OnInit {
   pincodeChecking = signal(false);
   pincodeError = signal<string | null>(null);
   pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null } | null>(null);
+
+  // Per-field shipping-address validation shown on Pay click (red text under each field);
+  // see placeOrder() for how it's populated.
+  fieldErrors = signal<{ line1?: string; city?: string; state?: string; pincode?: string }>({});
 
   /** The cart session this whole checkout operates against: the Buy Now throwaway session
    * when the page was reached that way, otherwise the shopper's real persisted cart. Every
@@ -248,17 +264,20 @@ export class CheckoutComponent implements OnInit {
   selectSavedAddress(id: string): void {
     this.selectedAddressId.set(id);
     this.showNewAddressForm.set(false);
+    this.fieldErrors.set({});
   }
 
   startNewAddress(): void {
     this.showNewAddressForm.set(true);
     this.selectedAddressId.set(null);
+    this.fieldErrors.set({});
   }
 
   cancelNewAddress(): void {
     this.showNewAddressForm.set(false);
     this.pincodeResult.set(null);
     this.pincodeError.set(null);
+    this.fieldErrors.set({});
     const preferred = this.savedAddresses().find((a) => a.isDefault) ?? this.savedAddresses()[0];
     if (preferred) this.selectedAddressId.set(preferred.id);
   }
@@ -301,8 +320,33 @@ export class CheckoutComponent implements OnInit {
   }
 
   placeOrder(): void {
-    this.placing.set(true);
     this.error.set('');
+
+    if (this.showNewAddressForm() || !this.selectedAddressId()) {
+      const errors: { line1?: string; city?: string; state?: string; pincode?: string } = {};
+      if (!this.address.line1.trim()) errors.line1 = 'Address line 1 is required.';
+      if (!this.address.city.trim()) errors.city = 'City is required.';
+      if (!this.address.state.trim()) errors.state = 'State is required.';
+      if (!this.address.pincode.trim()) {
+        errors.pincode = 'Pincode is required.';
+      } else if (this.address.pincode.length !== 6) {
+        errors.pincode = 'Enter a valid 6-digit pincode.';
+      } else {
+        const r = this.pincodeResult();
+        if (r && r.pincode === this.address.pincode && !r.serviceable) {
+          errors.pincode = "Sorry, we don't deliver here yet.";
+        }
+      }
+      this.fieldErrors.set(errors);
+      if (Object.keys(errors).length > 0) {
+        this.error.set('Please fix the highlighted fields before paying.');
+        return;
+      }
+    } else {
+      this.fieldErrors.set({});
+    }
+
+    this.placing.set(true);
 
     const proceed = (addressId: string) => {
       this.http.post<CreateOrderResponse>(

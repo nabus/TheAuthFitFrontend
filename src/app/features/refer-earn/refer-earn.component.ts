@@ -56,18 +56,22 @@ import { ReferralSummary } from '../../core/models/models';
 
       <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
         <h2 class="fs-5 mb-3">Payout bank account</h2>
-        @if (bankMessage()) { <div class="alert alert-info py-2 mb-3">{{ bankMessage() }}</div> }
-        <div class="row g-3">
-          <div class="col-md-6"><input class="form-control" placeholder="Account holder name" [(ngModel)]="bank.accountHolderName" /></div>
-          <div class="col-md-6"><input class="form-control" placeholder="IFSC code" [(ngModel)]="bank.ifsc" style="text-transform: uppercase;" /></div>
-          <div class="col-12"><input class="form-control" placeholder="Account number" [(ngModel)]="bank.accountNumber" /></div>
-        </div>
-        @if (s.bankDetail) {
-          <p class="small text-muted mt-2 mb-0">Currently saved: {{ s.bankDetail.accountHolderName }}, {{ s.bankDetail.accountNumberMasked }}, {{ s.bankDetail.ifsc }}</p>
+        @if (bankMessage()) {
+          <div class="alert py-2 mb-3" [class.alert-danger]="bankMessageIsError()" [class.alert-success]="!bankMessageIsError()">{{ bankMessage() }}</div>
         }
-        <button class="tp-btn tp-btn-2 mt-3 px-4" [disabled]="savingBank()" (click)="saveBank()">
-          {{ savingBank() ? 'Saving...' : 'Save bank details' }}
-        </button>
+        <form (ngSubmit)="saveBank()">
+          <div class="row g-3">
+            <div class="col-md-6"><input class="form-control" placeholder="Account holder name" name="accountHolderName" [(ngModel)]="bank.accountHolderName" /></div>
+            <div class="col-md-6"><input class="form-control" placeholder="IFSC code" name="ifsc" [(ngModel)]="bank.ifsc" style="text-transform: uppercase;" /></div>
+            <div class="col-12"><input class="form-control" placeholder="Account number" name="accountNumber" [(ngModel)]="bank.accountNumber" /></div>
+          </div>
+          @if (s.bankDetail) {
+            <p class="small text-muted mt-2 mb-0">Currently saved: {{ s.bankDetail.accountHolderName }}, {{ s.bankDetail.accountNumberMasked }}, {{ s.bankDetail.ifsc }}</p>
+          }
+          <button type="submit" class="tp-btn tp-btn-2 mt-3 px-4" [disabled]="savingBank()">
+            {{ savingBank() ? 'Saving...' : 'Save bank details' }}
+          </button>
+        </form>
       </div>
 
       <h2 class="fs-5 mb-3">Referred orders</h2>
@@ -101,6 +105,7 @@ export class ReferEarnComponent implements OnInit {
   copied = signal<'code' | 'link' | null>(null);
   savingBank = signal(false);
   bankMessage = signal('');
+  bankMessageIsError = signal(false);
 
   bank = { accountHolderName: '', accountNumber: '', ifsc: '' };
 
@@ -127,6 +132,7 @@ export class ReferEarnComponent implements OnInit {
 
   saveBank(): void {
     this.bankMessage.set('');
+    this.bankMessageIsError.set(false);
     this.savingBank.set(true);
     this.http.put<any>(`${environment.apiBaseUrl}/referrals/bank-details`, this.bank).subscribe({
       next: (r) => {
@@ -136,6 +142,7 @@ export class ReferEarnComponent implements OnInit {
       },
       error: (err) => {
         this.savingBank.set(false);
+        this.bankMessageIsError.set(true);
         this.bankMessage.set(err?.error?.message ?? 'Could not save bank details.');
       }
     });

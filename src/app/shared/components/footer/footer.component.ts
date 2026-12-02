@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
     selector: 'tfa-footer',
@@ -39,8 +40,12 @@ import { RouterLink } from '@angular/router';
                   <ul class="list-unstyled">
                     <li><a routerLink="/account">Order history</a></li>
                     <li><a routerLink="/returns">Returns</a></li>
-                    <li><a routerLink="/cart">Your bag</a></li>
-                    <li><a routerLink="/login">Sign in</a></li>
+                    <li><a routerLink="/cart">Cart</a></li>
+                    @if (auth.isLoggedIn()) {
+                      <li><a routerLink="/account">My account</a></li>
+                    } @else {
+                      <li><a routerLink="/login">Sign in</a></li>
+                    }
                   </ul>
                 </div>
               </div>
@@ -83,5 +88,6 @@ import { RouterLink } from '@angular/router';
   `
 })
 export class FooterComponent {
+    auth = inject(AuthService);
     year = new Date().getFullYear();
 }

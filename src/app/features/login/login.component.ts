@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -25,14 +25,16 @@ type Step = 'PHONE' | 'VERIFY' | 'PROFILE';
     <p class="text-muted mb-4">We'll text a one-time code to your phone - no password needed.</p>
 
     @if (step() === 'PHONE') {
-      <div class="mb-3">
-        <label class="form-label">Phone number</label>
-        <tfa-phone-input [(ngModel)]="phone" name="phone"></tfa-phone-input>
-      </div>
-      @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-      <button class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!phone || sending()" (click)="sendOtp()">
-        {{ sending() ? 'Sending...' : 'Send OTP via SMS' }}
-      </button>
+      <form (ngSubmit)="onPhoneSubmit()">
+        <div class="mb-3">
+          <label class="form-label">Phone number</label>
+          <tfa-phone-input [(ngModel)]="phone" name="phone"></tfa-phone-input>
+        </div>
+        @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!phone || sending()">
+          {{ sending() ? 'Sending...' : 'Send OTP via SMS' }}
+        </button>
+      </form>
       <p class="text-center small text-muted mt-3">
         New here? <a routerLink="/signup">Create an account</a>
       </p>
@@ -40,34 +42,42 @@ type Step = 'PHONE' | 'VERIFY' | 'PROFILE';
 
     @if (step() === 'VERIFY') {
       <p>We sent a 6-digit code to <strong>{{ phone }}</strong> via SMS.</p>
-      <div class="mb-3">
-        <input class="form-control" [(ngModel)]="code" placeholder="Enter code" maxlength="6" />
-      </div>
-      @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-      <button class="tp-btn tp-btn-2 w-100 py-3 mb-2" [disabled]="!code" (click)="verify()">Verify &amp; sign in</button>
-      <button class="btn btn-link p-0" (click)="sendOtp()">Resend code</button>
+      <form (ngSubmit)="onVerifySubmit()">
+        <div class="mb-3">
+          <input class="form-control" [(ngModel)]="code" name="code" placeholder="Enter code" maxlength="6" />
+        </div>
+        @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3 mb-2" [disabled]="!code">Verify &amp; sign in</button>
+      </form>
+      @if (resendCooldown() > 0) {
+        <p class="small text-muted mb-0">Resend in {{ resendCooldown() }}s</p>
+      } @else {
+        <button class="btn btn-link p-0" [disabled]="sending()" (click)="sendOtp()">Resend code</button>
+      }
     }
 
     @if (step() === 'PROFILE') {
       <h2 class="fs-5 mb-1">Welcome to The Auth Fit</h2>
       <p class="text-muted small">Your phone is verified. Tell us who you are to finish.</p>
-      <div class="mb-3">
-        <label class="form-label">Full name</label>
-        <input class="form-control" [(ngModel)]="fullName" placeholder="e.g. Naveen Bangwal" autocomplete="name" />
-      </div>
-      <div class="mb-3">
-        <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
-        <input class="form-control" type="email" [(ngModel)]="email" placeholder="you@example.com" autocomplete="email" />
-      </div>
-      @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-      <button class="tp-btn tp-btn-2 w-100 py-3" [disabled]="fullName.trim().length < 2 || finishing()" (click)="finish()">
-        {{ finishing() ? 'Please wait...' : 'Continue' }}
-      </button>
+      <form (ngSubmit)="onProfileSubmit()">
+        <div class="mb-3">
+          <label class="form-label">Full name</label>
+          <input class="form-control" [(ngModel)]="fullName" name="fullName" placeholder="e.g. Naveen Bangwal" autocomplete="name" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
+          <input class="form-control" type="email" [(ngModel)]="email" name="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="fullName.trim().length < 2 || finishing()">
+          {{ finishing() ? 'Please wait...' : 'Continue' }}
+        </button>
+      </form>
     }
   </div>
   `
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -85,12 +95,57 @@ export class LoginComponent {
   finishing = signal(false);
   private verificationToken = '';
 
+  // Matches the backend's Otp:ResendCooldownSeconds default - keeps "Resend code" disabled with
+  // a visible countdown instead of letting every click fire another real SMS (see Issue: resend
+  // sometimes silently failing, most likely the SMS gateway throttling rapid repeat sends).
+  resendCooldown = signal(0);
+  private resendTimer?: ReturnType<typeof setInterval>;
+
+  private startResendCooldown(seconds: number): void {
+    clearInterval(this.resendTimer);
+    this.resendCooldown.set(seconds);
+    this.resendTimer = setInterval(() => {
+      this.resendCooldown.update((s) => {
+        if (s <= 1) { clearInterval(this.resendTimer); return 0; }
+        return s - 1;
+      });
+    }, 1000);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.resendTimer);
+  }
+
+  // Each step is now a real <form>, so pressing Enter in any of its fields submits it like a
+  // shopper expects - these guard the same way the button's [disabled] already did, since a
+  // native form submit (unlike a disabled button click) isn't blocked by that attribute alone.
+  onPhoneSubmit(): void {
+    if (this.phone && !this.sending()) this.sendOtp();
+  }
+
+  onVerifySubmit(): void {
+    if (this.code) this.verify();
+  }
+
+  onProfileSubmit(): void {
+    if (this.fullName.trim().length >= 2 && !this.finishing()) this.finish();
+  }
+
   sendOtp(): void {
     this.sending.set(true);
     this.error.set('');
     this.auth.sendOtp(this.phone).subscribe({
-      next: () => { this.sending.set(false); this.step.set('VERIFY'); },
-      error: () => { this.sending.set(false); this.error.set('Could not send code. Check the number and try again.'); }
+      next: () => { this.sending.set(false); this.step.set('VERIFY'); this.startResendCooldown(30); },
+      error: (err) => {
+        this.sending.set(false);
+        if (err?.status === 429) {
+          const secondsRemaining = err?.error?.secondsRemaining ?? 30;
+          this.startResendCooldown(secondsRemaining);
+          this.error.set(err?.error?.message ?? `Please wait ${secondsRemaining}s before requesting another code.`);
+        } else {
+          this.error.set('Could not send code. Check the number and try again.');
+        }
+      }
     });
   }
 

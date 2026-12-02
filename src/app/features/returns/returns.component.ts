@@ -33,9 +33,9 @@ const REASONS: { value: ReturnReason; label: string }[] = [
     @if (!selectedItem()) {
       <h2 class="fs-6 mb-3">Choose an item</h2>
       @if (loading()) {
-        <p class="text-muted">Loading your orders...</p>
+        <p class="text-muted small">Loading your orders...</p>
       } @else if (returnableItems().length === 0) {
-        <p class="text-muted">No eligible orders found yet.</p>
+        <p class="text-muted small">No eligible orders found yet.</p>
       } @else {
         <div class="d-flex flex-column gap-2">
           @for (item of returnableItems(); track item.orderItemId) {

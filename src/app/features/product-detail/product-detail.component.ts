@@ -567,9 +567,25 @@ export class ProductDetailComponent implements OnInit {
     return [...seen.values()];
   });
 
+  // Standard apparel sizes sorted small to large; anything not in this list (a numeric
+  // waist/inseam size, or a label we don't recognize) falls through to sizeSortKey below.
+  private static readonly SIZE_ORDER: Record<string, number> = {
+    XXS: 0, XS: 1, S: 2, M: 3, L: 4, XL: 5, XXL: 6, '2XL': 6, XXXL: 7, '3XL': 7, '4XL': 8, '5XL': 9
+  };
+
+  private sizeSortKey(size: string): number {
+    const key = size.trim().toUpperCase();
+    if (key in ProductDetailComponent.SIZE_ORDER) return ProductDetailComponent.SIZE_ORDER[key];
+    const n = Number(key);
+    if (!isNaN(n)) return 1000 + n; // numeric sizes (e.g. waist size) sort after letter sizes, smallest first
+    return 2000; // anything unrecognized goes last, keeping its original relative order
+  }
+
   sizeOptions = computed(() => {
     const p = this.product();
-    return p ? [...new Set(p.variants.map((v) => v.size).filter((s): s is string => !!s))] : [];
+    if (!p) return [];
+    const unique = [...new Set(p.variants.map((v) => v.size).filter((s): s is string => !!s))];
+    return unique.sort((a, b) => this.sizeSortKey(a) - this.sizeSortKey(b));
   });
 
   selectedVariant = computed<ProductVariant | undefined>(() => {
