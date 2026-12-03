@@ -182,7 +182,14 @@ interface OrderDetail {
       }
     }
   </div>
-  `
+  `,
+  styles: [`
+    @media (max-width: 575px) {
+      h1.fs-2 { font-size: 1.5rem; }
+      .tp-btn { font-size: 0.72rem; padding: 0.35rem 0.6rem; }
+      .btn.btn-sm { font-size: 0.72rem; }
+    }
+  `]
 })
 export class OrderDetailComponent implements OnInit {
   private http = inject(HttpClient);

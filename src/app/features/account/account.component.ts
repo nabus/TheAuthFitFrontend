@@ -201,13 +201,13 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
       padding-bottom: 0.6rem;
       border-bottom: 1px solid var(--tfa-line, #D9D3C5);
     }
-    .tfa-order-number { font-weight: 600; font-size: 0.95rem; }
-    .tfa-order-date { font-size: 0.8rem; color: #8a8980; }
+    .tfa-order-number { font-weight: 600; font-size: 0.85rem; }
+    .tfa-order-date { font-size: 0.72rem; color: #8a8980; }
     .tfa-order-card-rows { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.8rem; }
-    .tfa-order-row { display: flex; justify-content: space-between; font-size: 0.88rem; }
+    .tfa-order-row { display: flex; justify-content: space-between; font-size: 0.78rem; }
     .tfa-order-row span:first-child { color: #8a8980; }
     .tfa-order-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .tfa-order-card-actions > * { flex: 1; text-align: center; }
+    .tfa-order-card-actions > * { flex: 1; text-align: center; font-size: 0.72rem; }
 
     @media (max-width: 575px) {
       .tfa-account { padding-top: 1.75rem !important; }
