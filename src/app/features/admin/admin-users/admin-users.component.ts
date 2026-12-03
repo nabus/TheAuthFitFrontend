@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../../environments/environment';
 import { AdminAuthService } from '../../../core/services/admin-auth.service';
@@ -16,7 +17,7 @@ interface AdminUserListItem {
 @Component({
   selector: 'tfa-admin-users',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
   <h1 class="tfa-display fs-3 mb-4">Users</h1>
 
@@ -67,9 +68,14 @@ interface AdminUserListItem {
             <td class="small">{{ u.orderCount }} &middot; &#8377;{{ u.totalSpent | number:'1.0-0' }}</td>
             <td><span class="badge" [ngClass]="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
             <td class="text-end">
-              <button class="btn btn-sm btn-outline-secondary" (click)="openManage(u)">
-                {{ isManager() ? 'Manage' : 'View' }}
-              </button>
+              <div class="d-flex gap-1 justify-content-end">
+                <button class="btn btn-sm btn-outline-secondary" [routerLink]="['/secure-admin/users', u.id, 'orders']">
+                  View orders
+                </button>
+                <button class="btn btn-sm btn-outline-secondary" (click)="openManage(u)">
+                  {{ isManager() ? 'Manage' : 'View' }}
+                </button>
+              </div>
             </td>
           </tr>
         } @empty {

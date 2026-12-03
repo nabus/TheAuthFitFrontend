@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { UploadService } from '../../../core/services/upload.service';
 import { AdminAuthService } from '../../../core/services/admin-auth.service';
@@ -43,7 +44,7 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
   </div>
 
   @if (showForm) {
-    <div class="tfa-card rounded-3 p-4 mb-4">
+    <div class="tfa-card rounded-3 p-4 mb-4" id="tfa-product-form">
       <h2 class="fs-5 mb-3">{{ editingId ? 'Edit product' : 'New product' }}</h2>
       <div class="row g-3">
         <div class="col-md-3"><input class="form-control" placeholder="SKU" [(ngModel)]="form.sku" [disabled]="!!editingId" /></div>
@@ -244,6 +245,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private uploadService = inject(UploadService);
   private adminAuth = inject(AdminAuthService);
+  private route = inject(ActivatedRoute);
   isManager = this.adminAuth.isManager;
 
   products = signal<AdminProductRow[]>([]);
@@ -287,6 +289,14 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       this.colorOptions.set(r.map((c) => ({ id: c.id, label: c.label, swatchHex: c.swatchHex }))));
     this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/brands`).subscribe((r) => this.brandOptions.set(r));
     this.http.get<any[]>(`${environment.apiBaseUrl}/admin/lookup/categories`).subscribe((r) => this.categoryOptions.set(r));
+
+    // Deep link from elsewhere in admin (the Purchase History page's "View product" links on
+    // an order's line items) - opens straight into that one product's edit form.
+    const editId = this.route.snapshot.queryParamMap.get('edit');
+    if (editId) {
+      this.editProduct(editId);
+      setTimeout(() => document.getElementById('tfa-product-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    }
   }
 
   ngOnDestroy(): void { clearTimeout(this.searchDebounce); }

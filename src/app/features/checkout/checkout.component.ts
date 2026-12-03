@@ -16,9 +16,11 @@ interface CreateOrderResponse {
 }
 
 interface SavedAddress {
-  id: string; label?: string; line1: string; line2?: string;
+  id: string; label?: string; line1: string; line2?: string; landmark?: string;
   city: string; state: string; pincode: string; country: string; isDefault: boolean;
 }
+
+const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
 
 /**
  * Reached only once customerAuthGuard confirms the shopper is logged in (phone
@@ -48,12 +50,14 @@ interface SavedAddress {
                    style="border:1px solid var(--tp-border-primary); cursor:pointer;"
                    [style.borderColor]="selectedAddressId() === a.id ? 'var(--tp-theme-primary, #0989FF)' : 'var(--tp-border-primary)'">
               <input type="radio" name="savedAddress" class="mt-1" [checked]="selectedAddressId() === a.id" (change)="selectSavedAddress(a.id)" />
-              <div>
+              <div class="flex-grow-1">
                 @if (a.label) { <div class="fw-semibold">{{ a.label }} @if (a.isDefault) { <span class="text-muted small">(default)</span> }</div> }
                 <div class="small text-muted">
                   {{ a.line1 }}@if (a.line2) {, {{ a.line2 }}}, {{ a.city }}, {{ a.state }} {{ a.pincode }}
+                  @if (a.landmark) { <br />Landmark: {{ a.landmark }} }
                 </div>
               </div>
+              <button type="button" class="btn btn-sm btn-link align-self-start px-0" (click)="editAddress(a); $event.preventDefault()">Edit</button>
             </label>
           }
         </div>
@@ -62,11 +66,25 @@ interface SavedAddress {
       @if (showNewAddressForm()) {
         <div class="row g-3">
           <div class="col-12">
+            <label class="small text-muted mb-1 d-block">Address type</label>
+            <div class="d-flex gap-2">
+              @for (t of addressTypes; track t) {
+                <button type="button" class="btn btn-sm" [class.active]="address.label === t"
+                        style="border:1px solid var(--tp-border-primary);"
+                        [style.background]="address.label === t ? 'var(--tfa-moss, #4A5A3F)' : 'transparent'"
+                        [style.color]="address.label === t ? '#fff' : 'inherit'"
+                        [style.borderColor]="address.label === t ? 'var(--tfa-moss, #4A5A3F)' : 'var(--tp-border-primary)'"
+                        (click)="address.label = t">{{ t }}</button>
+              }
+            </div>
+          </div>
+          <div class="col-12">
             <input class="form-control" [class.is-invalid]="fieldErrors().line1" placeholder="Address line 1 *" name="line1"
                    [ngModel]="address.line1" (ngModelChange)="onAddressFieldChange('line1', $event)" />
             @if (fieldErrors().line1) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().line1 }}</p> }
           </div>
           <div class="col-12"><input class="form-control" placeholder="Address line 2 (optional)" name="line2" [(ngModel)]="address.line2" /></div>
+          <div class="col-12"><input class="form-control" placeholder="Landmark (optional) - e.g. Near City Mall" name="landmark" [(ngModel)]="address.landmark" /></div>
           <div class="col-md-4">
             <input class="form-control" [class.is-invalid]="fieldErrors().city" placeholder="City *" name="city"
                    [ngModel]="address.city" (ngModelChange)="onAddressFieldChange('city', $event)" />
@@ -186,10 +204,15 @@ export class CheckoutComponent implements OnInit {
   // of letting checkout default to the shopper's real cart.sessionId - see sessionId below.
   buyNowSessionId: string | null = null;
 
-  address = { label: 'Home', line1: '', line2: '', city: '', state: '', pincode: '', country: 'India' };
+  address = { label: 'Home' as string, line1: '', line2: '', landmark: '', city: '', state: '', pincode: '', country: 'India' };
   savedAddresses = signal<SavedAddress[]>([]);
   selectedAddressId = signal<string | null>(null);
   showNewAddressForm = signal(false);
+  readonly addressTypes = ADDRESS_TYPES;
+  // Set while the form holds an existing saved address rather than a brand-new one (via
+  // editAddress() below) - placeOrder() checks this to PUT an update instead of POSTing a
+  // duplicate. Null means "adding a new address".
+  editingAddressId = signal<string | null>(null);
   readonly maxAddresses = 5;
 
   // ---------- Pincode check (new address form) ----------
@@ -272,17 +295,37 @@ export class CheckoutComponent implements OnInit {
   selectSavedAddress(id: string): void {
     this.selectedAddressId.set(id);
     this.showNewAddressForm.set(false);
+    this.editingAddressId.set(null);
     this.fieldErrors.set({});
   }
 
   startNewAddress(): void {
     this.showNewAddressForm.set(true);
     this.selectedAddressId.set(null);
+    this.editingAddressId.set(null);
+    this.address = { label: 'Home', line1: '', line2: '', landmark: '', city: '', state: '', pincode: '', country: 'India' };
+    this.pincodeResult.set(null);
+    this.pincodeError.set(null);
+    this.fieldErrors.set({});
+  }
+
+  /** Opens the new/edit address form pre-filled with an existing saved address. placeOrder()
+   * checks editingAddressId() to PUT the update in place instead of POSTing a duplicate. */
+  editAddress(a: SavedAddress): void {
+    this.address = {
+      label: a.label || 'Home', line1: a.line1, line2: a.line2 || '', landmark: a.landmark || '',
+      city: a.city, state: a.state, pincode: a.pincode, country: a.country || 'India'
+    };
+    this.editingAddressId.set(a.id);
+    this.showNewAddressForm.set(true);
+    this.pincodeResult.set(null);
+    this.pincodeError.set(null);
     this.fieldErrors.set({});
   }
 
   cancelNewAddress(): void {
     this.showNewAddressForm.set(false);
+    this.editingAddressId.set(null);
     this.pincodeResult.set(null);
     this.pincodeError.set(null);
     this.fieldErrors.set({});
@@ -409,10 +452,21 @@ export class CheckoutComponent implements OnInit {
       return;
     }
 
-    this.http.post<SavedAddress>(`${environment.apiBaseUrl}/orders/addresses`, this.address).subscribe({
+    // Editing an existing saved address (via editAddress() above) updates it in place via PUT
+    // instead of POSTing a brand-new address row.
+    const editingId = this.editingAddressId();
+    const save$ = editingId
+      ? this.http.put<SavedAddress>(`${environment.apiBaseUrl}/orders/addresses/${editingId}`, this.address)
+      : this.http.post<SavedAddress>(`${environment.apiBaseUrl}/orders/addresses`, this.address);
+
+    save$.subscribe({
       next: (savedAddress) => {
-        this.savedAddresses.update((list) => list.some((a) => a.id === savedAddress.id) ? list : [...list, savedAddress]);
+        this.savedAddresses.update((list) => {
+          const exists = list.some((a) => a.id === savedAddress.id);
+          return exists ? list.map((a) => a.id === savedAddress.id ? savedAddress : a) : [...list, savedAddress];
+        });
         this.selectedAddressId.set(savedAddress.id);
+        this.editingAddressId.set(null);
         this.showNewAddressForm.set(false);
         proceed(savedAddress.id);
       },

@@ -14,7 +14,7 @@ interface OrderDetail {
   id: string; orderNumber: string; status: string; paymentStatus: string; placedAt: string;
   subtotal: number; discountAmount: number; shippingFee: number; taxAmount: number; totalAmount: number;
   courierName?: string; trackingNumber?: string; trackingUrl?: string; shippedAt?: string; deliveredAt?: string;
-  address?: { line1: string; line2?: string; city: string; state: string; pincode: string };
+  address?: { line1: string; line2?: string; landmark?: string; city: string; state: string; pincode: string };
   items: OrderItem[]; history: HistoryEntry[];
   refundId?: string; refundedAmount?: number; refundedAt?: string;
 }
@@ -162,6 +162,7 @@ interface OrderDetail {
               <h2 class="fs-5 mb-3">Delivering to</h2>
               <div>{{ o.address.line1 }}</div>
               @if (o.address.line2) { <div>{{ o.address.line2 }}</div> }
+              @if (o.address.landmark) { <div class="text-muted small">Landmark: {{ o.address.landmark }}</div> }
               <div>{{ o.address.city }}, {{ o.address.state }} - {{ o.address.pincode }}</div>
             </div>
           }
