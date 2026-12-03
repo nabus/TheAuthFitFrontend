@@ -485,7 +485,7 @@ export class ProductDetailComponent implements OnInit {
   pincodeInput = signal('');
   pincodeChecking = signal(false);
   pincodeError = signal<string | null>(null);
-  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null } | null>(null);
+  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; district: string | null; state: string | null } | null>(null);
 
   // ---------- Referral code (for sharing) ----------
   // Only fetched when logged in - a signed-out visitor has no code of their own to earn
