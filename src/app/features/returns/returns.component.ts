@@ -5,6 +5,7 @@ import { ToastrService } from 'ngx-toastr';
 import { ReturnsService } from '../../core/services/returns.service';
 import { UploadService } from '../../core/services/upload.service';
 import { ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../../core/models/models';
+import { statusBadgeClass } from '../../core/utils/status-badge';
 
 const MAX_RETURN_PHOTOS = 4;
 
@@ -149,10 +150,7 @@ const REASONS: { value: ReturnReason; label: string }[] = [
                   </div>
                 }
               </div>
-              <span class="badge"
-                    [class.bg-warning]="r.status === 'PENDING'"
-                    [class.bg-success]="r.status === 'APPROVED' || r.status === 'COMPLETED'"
-                    [class.bg-danger]="r.status === 'REJECTED'">
+              <span [class]="statusClass(r.status)">
                 {{ r.status }}
               </span>
             </div>
@@ -186,6 +184,12 @@ export class ReturnsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
+  }
+
+  // Delegates to the shared status-color system (core/utils/status-badge.ts) so a badge means
+  // the same thing everywhere in the store, not just on this page.
+  statusClass(status: string): string {
+    return statusBadgeClass(status);
   }
 
   private load(): void {

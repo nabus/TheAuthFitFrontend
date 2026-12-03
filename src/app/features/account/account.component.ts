@@ -6,6 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { CartService } from '../../core/services/cart.service';
 import { PagedResult } from '../../core/models/models';
+import { statusBadgeClass, statusBadgeLabel } from '../../core/utils/status-badge';
 import { environment } from '../../../environments/environment';
 
 type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
@@ -344,31 +345,18 @@ export class AccountComponent implements OnInit {
 
   /** PENDING_PAYMENT -> "PENDING PAYMENT" - same all-caps badge look as the Returns page, just
    * with the underscore swapped for a space so it reads cleanly inside a small badge. */
+  // Delegates to the shared status-color system (core/utils/status-badge.ts) so a badge means
+  // the same thing everywhere in the store, not just on this page.
   orderStatusLabel(status: string): string {
-    return status.replace(/_/g, ' ');
+    return statusBadgeLabel(status);
   }
 
   orderStatusClass(status: string): string {
-    const base = 'badge ';
-    switch (status) {
-      case 'PAID':
-      case 'PACKED': return base + 'bg-info text-dark';
-      case 'SHIPPED': return base + 'bg-primary';
-      case 'DELIVERED': return base + 'bg-success';
-      case 'CANCELLED': return base + 'bg-secondary';
-      case 'RETURNED': return base + 'bg-danger';
-      default: return base + 'bg-warning text-dark'; // PENDING_PAYMENT
-    }
+    return statusBadgeClass(status);
   }
 
   paymentStatusClass(status: string): string {
-    const base = 'badge ';
-    switch (status) {
-      case 'SUCCESS': return base + 'bg-success';
-      case 'FAILED': return base + 'bg-danger';
-      case 'REFUNDED': return base + 'bg-secondary';
-      default: return base + 'bg-warning text-dark'; // PENDING
-    }
+    return statusBadgeClass(status);
   }
 
   private loadRazorpayScript(): void {

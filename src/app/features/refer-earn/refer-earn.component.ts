@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { ReferralSummary } from '../../core/models/models';
+import { statusBadgeClass } from '../../core/utils/status-badge';
 
 type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
 
@@ -307,13 +308,9 @@ export class ReferEarnComponent implements OnInit {
     }
   }
 
+  // Delegates to the shared status-color system (core/utils/status-badge.ts) so a badge means
+  // the same thing everywhere in the store, not just on this page.
   statusClass(status: string): string {
-    const base = 'badge rounded-pill ';
-    switch (status) {
-      case 'PAID': return base + 'bg-success';
-      case 'ELIGIBLE': return base + 'bg-primary';
-      case 'CANCELLED': return base + 'bg-secondary';
-      default: return base + 'bg-warning text-dark';
-    }
+    return statusBadgeClass(status);
   }
 }
