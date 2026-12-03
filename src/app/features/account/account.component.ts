@@ -74,8 +74,8 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
             <tr>
               <td class="fw-semibold"><a [routerLink]="['/account/orders', o.id]">{{ o.orderNumber }}</a></td>
               <td>&#8377;{{ o.totalAmount }}</td>
-              <td>{{ o.status }}</td>
-              <td>{{ o.paymentStatus }}</td>
+              <td><span [class]="orderStatusClass(o.status)">{{ orderStatusLabel(o.status) }}</span></td>
+              <td><span [class]="paymentStatusClass(o.paymentStatus)">{{ o.paymentStatus }}</span></td>
               <td>{{ o.placedAt | date:'mediumDate' }}</td>
               <td class="text-end text-nowrap">
                 <a [routerLink]="['/account/orders', o.id]" class="tp-btn tp-btn-border py-1 px-3 me-2">Track order</a>
@@ -106,8 +106,8 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
               </div>
               <div class="tfa-order-card-rows">
                 <div class="tfa-order-row"><span>Total</span><span class="fw-semibold">&#8377;{{ o.totalAmount }}</span></div>
-                <div class="tfa-order-row"><span>Status</span><span>{{ o.status }}</span></div>
-                <div class="tfa-order-row"><span>Payment</span><span>{{ o.paymentStatus }}</span></div>
+                <div class="tfa-order-row"><span>Status</span><span [class]="orderStatusClass(o.status)">{{ orderStatusLabel(o.status) }}</span></div>
+                <div class="tfa-order-row"><span>Payment</span><span [class]="paymentStatusClass(o.paymentStatus)">{{ o.paymentStatus }}</span></div>
               </div>
               <div class="tfa-order-card-actions">
                 <a [routerLink]="['/account/orders', o.id]" class="tp-btn tp-btn-border py-1 px-3">Track order</a>
@@ -184,7 +184,7 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     .tfa-date-field span { font-size: 0.75rem; color: #8a8980; }
     .tfa-date-field input { min-width: 150px; }
     @media (max-width: 576px) {
-      .tfa-preset-btn { font-size: 0.72rem; padding: 0.25rem 0.5rem; }
+      .tfa-preset-btn { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
     }
 
     .tfa-order-list { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -207,7 +207,7 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     .tfa-order-row { display: flex; justify-content: space-between; font-size: 0.78rem; }
     .tfa-order-row span:first-child { color: #8a8980; }
     .tfa-order-card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .tfa-order-card-actions > * { flex: 1; text-align: center; font-size: 0.72rem; }
+    .tfa-order-card-actions > * { flex: 1; text-align: center; font-size: 0.8rem; }
 
     @media (max-width: 575px) {
       .tfa-account { padding-top: 1.75rem !important; }
@@ -218,7 +218,7 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
         position: absolute;
         top: 0;
         right: 0;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         padding: 0.35rem 0.6rem;
       }
       .tfa-signout-desktop { display: none; }
@@ -228,7 +228,7 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
         padding-bottom: 0.25rem;
         margin: 0 -1px;
       }
-      .tfa-account-btn { font-size: 0.72rem; padding: 0.35rem 0.6rem; }
+      .tfa-account-btn { font-size: 0.8rem; padding: 0.35rem 0.6rem; }
       .tfa-account-btn i { font-size: 0.85em; }
     }
   `]
@@ -340,6 +340,35 @@ export class AccountComponent implements OnInit {
       this.orders.set(r.items);
       this.totalCount.set(r.totalCount);
     });
+  }
+
+  /** PENDING_PAYMENT -> "PENDING PAYMENT" - same all-caps badge look as the Returns page, just
+   * with the underscore swapped for a space so it reads cleanly inside a small badge. */
+  orderStatusLabel(status: string): string {
+    return status.replace(/_/g, ' ');
+  }
+
+  orderStatusClass(status: string): string {
+    const base = 'badge ';
+    switch (status) {
+      case 'PAID':
+      case 'PACKED': return base + 'bg-info text-dark';
+      case 'SHIPPED': return base + 'bg-primary';
+      case 'DELIVERED': return base + 'bg-success';
+      case 'CANCELLED': return base + 'bg-secondary';
+      case 'RETURNED': return base + 'bg-danger';
+      default: return base + 'bg-warning text-dark'; // PENDING_PAYMENT
+    }
+  }
+
+  paymentStatusClass(status: string): string {
+    const base = 'badge ';
+    switch (status) {
+      case 'SUCCESS': return base + 'bg-success';
+      case 'FAILED': return base + 'bg-danger';
+      case 'REFUNDED': return base + 'bg-secondary';
+      default: return base + 'bg-warning text-dark'; // PENDING
+    }
   }
 
   private loadRazorpayScript(): void {

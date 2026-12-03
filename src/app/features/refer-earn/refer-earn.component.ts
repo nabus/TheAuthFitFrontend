@@ -151,7 +151,7 @@ type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
     .tfa-date-field span { font-size: 0.75rem; color: #8a8980; }
     .tfa-date-field input { min-width: 150px; }
     @media (max-width: 576px) {
-      .tfa-preset-btn { font-size: 0.72rem; padding: 0.25rem 0.5rem; }
+      .tfa-preset-btn { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
     }
   `]
 })
