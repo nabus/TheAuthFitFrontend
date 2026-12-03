@@ -183,6 +183,9 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     .tfa-date-field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; }
     .tfa-date-field span { font-size: 0.75rem; color: #8a8980; }
     .tfa-date-field input { min-width: 150px; }
+    @media (max-width: 576px) {
+      .tfa-preset-btn { font-size: 0.72rem; padding: 0.25rem 0.5rem; }
+    }
 
     .tfa-order-list { display: flex; flex-direction: column; gap: 0.75rem; }
     .tfa-order-card {
@@ -215,8 +218,8 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
         position: absolute;
         top: 0;
         right: 0;
-        font-size: 0.82rem;
-        padding: 0.4rem 0.75rem;
+        font-size: 0.72rem;
+        padding: 0.35rem 0.6rem;
       }
       .tfa-signout-desktop { display: none; }
       .tfa-account-actions {
@@ -225,7 +228,8 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
         padding-bottom: 0.25rem;
         margin: 0 -1px;
       }
-      .tfa-account-btn { font-size: 0.82rem; padding: 0.4rem 0.75rem; }
+      .tfa-account-btn { font-size: 0.72rem; padding: 0.35rem 0.6rem; }
+      .tfa-account-btn i { font-size: 0.85em; }
     }
   `]
 })

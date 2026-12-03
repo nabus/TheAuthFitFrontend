@@ -150,6 +150,9 @@ type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
     .tfa-date-field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; }
     .tfa-date-field span { font-size: 0.75rem; color: #8a8980; }
     .tfa-date-field input { min-width: 150px; }
+    @media (max-width: 576px) {
+      .tfa-preset-btn { font-size: 0.72rem; padding: 0.25rem 0.5rem; }
+    }
   `]
 })
 export class ReferEarnComponent implements OnInit {

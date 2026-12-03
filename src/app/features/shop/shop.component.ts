@@ -298,7 +298,7 @@ const CATEGORIES = [
       .tfa-shop-title { font-size: 1.4rem; margin-bottom: 0.1rem; }
       .tfa-shop-count { margin-bottom: 0; }
       .tfa-filters-trigger { position: absolute; top: 1.15rem; right: 1.25rem; margin-bottom: 0; }
-      .tfa-filters-btn { padding: 0.45rem 0.75rem; font-size: 0.82rem; }
+      .tfa-filters-btn { padding: 0.35rem 0.6rem; font-size: 0.72rem; }
     }
   `]
 })
