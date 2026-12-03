@@ -7,6 +7,8 @@ import { CartService } from '../../core/services/cart.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ReferralService } from '../../core/services/referral.service';
 import { environment } from '../../../environments/environment';
+import { SearchableSelectComponent } from '../../core/components/searchable-select.component';
+import { INDIAN_STATES_AND_UTS } from '../../core/utils/indian-states';
 
 declare const Razorpay: any;
 
@@ -31,7 +33,7 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
 @Component({
   selector: 'tfa-checkout',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchableSelectComponent],
   template: `
   <div class="container py-5" style="max-width: 1040px;">
     <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Checkout</h1>
@@ -91,8 +93,8 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
             @if (fieldErrors().city) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().city }}</p> }
           </div>
           <div class="col-md-4">
-            <input class="form-control" [class.is-invalid]="fieldErrors().state" placeholder="State *" name="state"
-                   [ngModel]="address.state" (ngModelChange)="onAddressFieldChange('state', $event)" />
+            <tfa-searchable-select [options]="indianStates" [invalid]="!!fieldErrors().state" placeholder="State *"
+                   [value]="address.state" (valueChange)="onAddressFieldChange('state', $event)" />
             @if (fieldErrors().state) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().state }}</p> }
           </div>
           <div class="col-md-4">
@@ -209,6 +211,7 @@ export class CheckoutComponent implements OnInit {
   selectedAddressId = signal<string | null>(null);
   showNewAddressForm = signal(false);
   readonly addressTypes = ADDRESS_TYPES;
+  readonly indianStates = INDIAN_STATES_AND_UTS;
   // Set while the form holds an existing saved address rather than a brand-new one (via
   // editAddress() below) - placeOrder() checks this to PUT an update instead of POSTing a
   // duplicate. Null means "adding a new address".
@@ -363,9 +366,12 @@ export class CheckoutComponent implements OnInit {
         this.pincodeResult.set({ pincode, ...r });
         // Auto-fills City/State so the shopper doesn't have to type them - independent of
         // whether Shiprocket can actually deliver there, since these come from a separate
-        // postal lookup (see PincodeLookupService) and are real either way.
-        if (r.city) { this.address.city = r.city; this.validateField('city'); }
-        if (r.state) { this.address.state = r.state; this.validateField('state'); }
+        // postal lookup (see PincodeLookupService) and are real either way. Only fills a field
+        // that's still empty - once the shopper has picked a state (now via the searchable
+        // dropdown) or typed a city themselves, editing the pincode afterward shouldn't
+        // silently overwrite their own choice.
+        if (r.city && !this.address.city.trim()) { this.address.city = r.city; this.validateField('city'); }
+        if (r.state && !this.address.state.trim()) { this.address.state = r.state; this.validateField('state'); }
         // The serviceability result decides part of the pincode's own validity (see
         // validateField) - re-check now that it's in, rather than waiting for the next Pay
         // click, so "Sorry, we don't deliver here yet." appears/clears live too.

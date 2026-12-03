@@ -5,6 +5,8 @@ import { HttpClient } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
+import { SearchableSelectComponent } from '../../core/components/searchable-select.component';
+import { INDIAN_STATES_AND_UTS } from '../../core/utils/indian-states';
 
 interface Profile { id: string; phone: string; fullName?: string; email?: string; gender?: string; }
 
@@ -21,7 +23,7 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
 @Component({
   selector: 'tfa-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SearchableSelectComponent],
   template: `
   <div class="container py-5" style="max-width: 560px;">
     <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">My profile</h1>
@@ -136,8 +138,8 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
                 @if (addressFieldErrors().city) { <p class="small text-danger mt-1 mb-0">{{ addressFieldErrors().city }}</p> }
               </div>
               <div class="col-md-4">
-                <input class="form-control" [class.is-invalid]="addressFieldErrors().state" placeholder="State *" name="state"
-                       [ngModel]="addressForm.state" (ngModelChange)="onAddressFieldChange('state', $event)" />
+                <tfa-searchable-select [options]="indianStates" [invalid]="!!addressFieldErrors().state" placeholder="State *"
+                       [value]="addressForm.state" (valueChange)="onAddressFieldChange('state', $event)" />
                 @if (addressFieldErrors().state) { <p class="small text-danger mt-1 mb-0">{{ addressFieldErrors().state }}</p> }
               </div>
               <div class="col-md-4">
@@ -199,6 +201,7 @@ export class ProfileComponent implements OnInit {
   confirmDeleteId = signal<string | null>(null);
   deletingId = signal<string | null>(null);
   readonly addressTypes = ADDRESS_TYPES;
+  readonly indianStates = INDIAN_STATES_AND_UTS;
   readonly maxAddresses = 5;
 
   ngOnInit(): void {
