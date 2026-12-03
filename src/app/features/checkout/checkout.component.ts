@@ -237,7 +237,7 @@ export class CheckoutComponent implements OnInit {
   // can't actually deliver.
   pincodeChecking = signal(false);
   pincodeError = signal<string | null>(null);
-  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null } | null>(null);
+  pincodeResult = signal<{ pincode: string; serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; district: string | null; state: string | null } | null>(null);
 
   // Per-field shipping-address validation shown on Pay click (red text under each field);
   // see placeOrder() for how it's populated.
@@ -368,20 +368,22 @@ export class CheckoutComponent implements OnInit {
 
   private checkPincode(pincode: string): void {
     this.pincodeChecking.set(true);
-    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null }>(
+    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; district: string | null; state: string | null }>(
       `${environment.apiBaseUrl}/lookup/pincode-serviceability`, { params: { pincode } }
     ).subscribe({
       next: (r) => {
         this.pincodeChecking.set(false);
         this.pincodeResult.set({ pincode, ...r });
-        // Auto-fills City/State so the shopper doesn't have to type them - independent of
-        // whether Shiprocket can actually deliver there, since these come from a separate
-        // postal lookup (see PincodeLookupService) and are real either way. Only fills a field
-        // that's still empty - once the shopper has picked a state (now via the searchable
-        // dropdown) or typed a city themselves, editing the pincode afterward shouldn't
-        // silently overwrite their own choice.
-        if (r.city && !this.address.city.trim()) { this.address.city = r.city; this.validateField('city'); }
-        if (r.state && !this.address.state.trim()) { this.address.state = r.state; this.validateField('state'); }
+        // Auto-fills City/State from the pincode so the shopper doesn't have to type/pick them -
+        // independent of whether Shiprocket can actually deliver there, since this comes from a
+        // separate postal lookup (see PincodeLookupService) and is real either way. Always
+        // overwrites (a pincode edit is a stronger signal than whatever was there before), but
+        // the shopper can still change either afterward if the lookup ever gets it wrong.
+        // City is filled from `district` (the real city/district name, e.g. "Dehradun"), not
+        // `city` (the post office's own local-area name, e.g. "Doiwala") - the latter is only
+        // meant for the "(Bandra West)"-style delivery hint below, not an actual mailing city.
+        if (r.district) { this.address.city = r.district; this.validateField('city'); }
+        if (r.state) { this.address.state = r.state; this.validateField('state'); }
         // The serviceability result decides part of the pincode's own validity (see
         // validateField) - re-check now that it's in, rather than waiting for the next Pay
         // click, so "Sorry, we don't deliver here yet." appears/clears live too.
@@ -424,9 +426,13 @@ export class CheckoutComponent implements OnInit {
     this.fieldErrors.set(next);
   }
 
-  locationLabel(r: { city: string | null; state: string | null }): string {
-    if (r.city && r.state) return `${r.city}, ${r.state}`;
-    return r.city || r.state || '';
+  // Uses `district` (the real city/district name, e.g. "Dehradun") rather than `city` (the
+  // India Post office's own local-area name, e.g. "Doiwala") - the PO name reads as inaccurate
+  // to a shopper who knows their own city, so the "Deliverable (...)" hint below now shows the
+  // same city name the address form's City field gets auto-filled with.
+  locationLabel(r: { district: string | null; state: string | null }): string {
+    if (r.district && r.state) return `${r.district}, ${r.state}`;
+    return r.district || r.state || '';
   }
 
   placeOrder(): void {
