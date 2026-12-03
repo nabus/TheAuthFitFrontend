@@ -51,10 +51,15 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
         <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='custom'" (click)="setPreset('custom')">Custom range</button>
       </div>
       @if (datePreset() === 'custom') {
-        <div class="d-flex align-items-center gap-2 flex-wrap">
-          <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customFrom" (change)="applyFilters()" />
-          <span class="text-muted small">to</span>
-          <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customTo" (change)="applyFilters()" />
+        <div class="tfa-custom-range">
+          <label class="tfa-date-field">
+            <span>From</span>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="customFrom" (change)="applyFilters()" />
+          </label>
+          <label class="tfa-date-field">
+            <span>To</span>
+            <input type="date" class="form-control form-control-sm" [(ngModel)]="customTo" (change)="applyFilters()" />
+          </label>
         </div>
       }
       <input class="form-control form-control-sm" style="max-width:200px;" placeholder="Search order ID"
@@ -166,6 +171,18 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     .tfa-order-filters { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .tfa-preset-btn { border: 1px solid var(--tp-border-primary); }
     .tfa-preset-btn.active { background: var(--tfa-moss, #4A5A3F); border-color: var(--tfa-moss, #4A5A3F); color: #fff; }
+    .tfa-custom-range {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--tfa-bg, #F7F5EF);
+      border-radius: 6px;
+      flex-wrap: wrap;
+    }
+    .tfa-date-field { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; }
+    .tfa-date-field span { font-size: 0.75rem; color: #8a8980; }
+    .tfa-date-field input { min-width: 150px; }
 
     .tfa-order-list { display: flex; flex-direction: column; gap: 0.75rem; }
     .tfa-order-card {
