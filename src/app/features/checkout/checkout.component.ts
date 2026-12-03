@@ -48,24 +48,40 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
       @if (savedAddresses().length > 0) {
         <div class="d-flex flex-column gap-2 mb-3">
           @for (a of savedAddresses(); track a.id) {
-            <label class="d-flex gap-2 p-3 rounded-3"
-                   style="border:1px solid var(--tp-border-primary); cursor:pointer;"
-                   [style.borderColor]="selectedAddressId() === a.id ? 'var(--tp-theme-primary, #0989FF)' : 'var(--tp-border-primary)'">
-              <input type="radio" name="savedAddress" class="mt-1" [checked]="selectedAddressId() === a.id" (change)="selectSavedAddress(a.id)" />
-              <div class="flex-grow-1">
-                @if (a.label) { <div class="fw-semibold">{{ a.label }} @if (a.isDefault) { <span class="text-muted small">(default)</span> }</div> }
-                <div class="small text-muted">
-                  {{ a.line1 }}@if (a.line2) {, {{ a.line2 }}}, {{ a.city }}, {{ a.state }} {{ a.pincode }}
-                  @if (a.landmark) { <br />Landmark: {{ a.landmark }} }
+            @if (editingAddressId() === a.id) {
+              <ng-container [ngTemplateOutlet]="addressFormTpl"></ng-container>
+            } @else {
+              <label class="d-flex gap-2 p-3 rounded-3"
+                     style="border:1px solid var(--tp-border-primary); cursor:pointer;"
+                     [style.borderColor]="selectedAddressId() === a.id ? 'var(--tp-theme-primary, #0989FF)' : 'var(--tp-border-primary)'">
+                <input type="radio" name="savedAddress" class="mt-1" [checked]="selectedAddressId() === a.id" (change)="selectSavedAddress(a.id)" />
+                <div class="flex-grow-1">
+                  @if (a.label) { <div class="fw-semibold">{{ a.label }} @if (a.isDefault) { <span class="text-muted small">(default)</span> }</div> }
+                  <div class="small text-muted">
+                    {{ a.line1 }}@if (a.line2) {, {{ a.line2 }}}, {{ a.city }}, {{ a.state }} {{ a.pincode }}
+                    @if (a.landmark) { <br />Landmark: {{ a.landmark }} }
+                  </div>
                 </div>
-              </div>
-              <button type="button" class="btn btn-sm btn-link align-self-start px-0" (click)="editAddress(a); $event.preventDefault()">Edit</button>
-            </label>
+                <button type="button" class="btn btn-sm btn-link align-self-start px-0" [disabled]="showNewAddressForm()" (click)="editAddress(a); $event.preventDefault()">Edit</button>
+              </label>
+            }
           }
         </div>
       }
 
-      @if (showNewAddressForm()) {
+      @if (showNewAddressForm() && !editingAddressId()) {
+        <ng-container [ngTemplateOutlet]="addressFormTpl"></ng-container>
+      } @else if (!editingAddressId()) {
+        @if (savedAddresses().length < maxAddresses) {
+          <button type="button" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="startNewAddress()">+ Add new address</button>
+        } @else {
+          <p class="small text-muted mb-0">You've saved the maximum of {{ maxAddresses }} addresses. Remove one from My account to add another.</p>
+        }
+      }
+    </div>
+
+    <ng-template #addressFormTpl>
+      <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary); background: var(--tp-grey-7, #f8f8f8);">
         <div class="row g-3">
           <div class="col-12">
             <label class="small text-muted mb-1 d-block">Address type</label>
@@ -127,14 +143,8 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
         @if (savedAddresses().length > 0) {
           <button type="button" class="btn btn-sm btn-link px-0 mt-2" (click)="cancelNewAddress()">Cancel - choose a saved address instead</button>
         }
-      } @else {
-        @if (savedAddresses().length < maxAddresses) {
-          <button type="button" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="startNewAddress()">+ Add new address</button>
-        } @else {
-          <p class="small text-muted mb-0">You've saved the maximum of {{ maxAddresses }} addresses. Remove one from My account to add another.</p>
-        }
-      }
-    </div>
+      </div>
+    </ng-template>
 
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
       <h2 class="fs-5 mb-3">Referral code <span class="small text-muted fw-normal">(optional)</span></h2>
