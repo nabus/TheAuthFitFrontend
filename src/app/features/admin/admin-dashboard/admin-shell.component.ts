@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet, Router } from '@angular/router';
 import { AdminAuthService } from '../../../core/services/admin-auth.service';
 import { AdminNotificationBarComponent } from './admin-notification-bar.component';
@@ -15,16 +15,22 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
        inside the visible window: it was previously sized off position:sticky + 100vh, which
        depends on exact viewport math and could leave the button just past the fold. -->
   <div class="d-flex" style="height:100vh; overflow:hidden;">
-    <aside class="tfa-navbar p-3 d-flex flex-column" style="width:240px;">
-      <div class="tfa-display fs-5 text-white mb-1">TFA Admin</div>
+    <!-- Collapses to 0 width (not just narrower) when hidden, so it's a real hide/show rather
+         than an icon-only rail - the toggle lives in the top bar below (not in here), since a
+         width:0 sidebar can't host a visible button of its own. Padding is dropped with it so
+         no sliver of the dark background or its content peeks out while collapsed. -->
+    <aside class="tfa-navbar d-flex flex-column" [class.p-3]="!sidebarCollapsed()"
+            [style.width.px]="sidebarCollapsed() ? 0 : 240"
+            style="overflow:hidden; flex-shrink:0; transition: width 0.18s ease;">
+      <div class="tfa-display fs-5 text-white mb-1 text-nowrap">TFA Admin</div>
       @if (!adminAuth.isManager()) {
-        <div class="small text-white-50 mb-3"><i class="bi bi-eye"></i> Support (view only)</div>
+        <div class="small text-white-50 mb-3 text-nowrap"><i class="bi bi-eye"></i> Support (view only)</div>
       } @else {
         <div class="mb-3"></div>
       }
       <!-- Scrolls on its own when the menu list is taller than the sidebar, so the Log out
            button below always stays visible instead of being pushed off-screen. -->
-      <nav class="nav flex-column gap-1 flex-grow-1 overflow-auto">
+      <nav class="nav flex-column gap-1 flex-grow-1 overflow-auto text-nowrap">
         <a class="tfa-admin-nav-link" routerLink="/secure-admin" routerLinkActive="is-active" [routerLinkActiveOptions]="{exact:true}">
           <i class="bi bi-speedometer2 me-2"></i>Dashboard
         </a>
@@ -59,14 +65,27 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
           <i class="bi bi-journal-text me-2"></i>System logs
         </a>
       </nav>
-      <button class="btn btn-sm tfa-btn-outline mt-3 w-100 flex-shrink-0" (click)="logout()">
+      <button class="btn btn-sm tfa-btn-outline mt-3 w-100 flex-shrink-0 text-nowrap" (click)="logout()">
         <i class="bi bi-box-arrow-right me-1"></i>Log out
       </button>
     </aside>
-    <main class="flex-grow-1" style="background: var(--tfa-bg); overflow-y:auto;">
-      <tfa-admin-notification-bar></tfa-admin-notification-bar>
-      <div class="p-4">
-        <router-outlet></router-outlet>
+    <main class="flex-grow-1 d-flex flex-column" style="background: var(--tfa-bg); overflow:hidden;">
+      <!-- Toggle sits here (not inside the sidebar) specifically so it's still reachable once
+           the sidebar is hidden - stretches to the notification bar's own 44px row height via
+           align-items-stretch, so the two read as one continuous top bar, not two stacked ones. -->
+      <div class="d-flex align-items-stretch flex-shrink-0 tfa-sidebar-toggle-row">
+        <button type="button" class="tfa-sidebar-toggle-btn" (click)="toggleSidebar()"
+                [title]="sidebarCollapsed() ? 'Show menu' : 'Hide menu'">
+          <i class="bi" [class.bi-list]="sidebarCollapsed()" [class.bi-layout-sidebar-inset]="!sidebarCollapsed()"></i>
+        </button>
+        <div class="flex-grow-1">
+          <tfa-admin-notification-bar></tfa-admin-notification-bar>
+        </div>
+      </div>
+      <div class="flex-grow-1 overflow-auto">
+        <div class="p-4">
+          <router-outlet></router-outlet>
+        </div>
       </div>
     </main>
   </div>
@@ -95,11 +114,36 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
       background: rgba(255,255,255,0.14);
       border-left-color: var(--tfa-moss, #4A5A3F);
     }
+
+    /* Matches the notification bar's own .tfa-admin-topbar look (white, 44px, same hairline
+       border) so the toggle button reads as part of the same bar rather than a bolted-on
+       strip above it. */
+    .tfa-sidebar-toggle-row { background: #fff; border-bottom: 1px solid rgba(0,0,0,0.08); }
+    .tfa-sidebar-toggle-btn {
+      border: none; background: transparent; font-size: 1.05rem; color: #495057;
+      padding: 0 14px; opacity: 0.6; transition: opacity .15s ease, background .15s ease;
+    }
+    .tfa-sidebar-toggle-btn:hover { opacity: 1; background: #f5f5f5; }
   `]
 })
 export class AdminShellComponent {
   adminAuth = inject(AdminAuthService);
   private router = inject(Router);
+
+  // Persisted (this browser only) so the choice survives a page reload/navigation instead of
+  // resetting to "shown" every time - same pattern as the storefront's cached pincode check.
+  private static readonly SIDEBAR_COLLAPSED_KEY = 'tfa-admin-sidebar-collapsed';
+  sidebarCollapsed = signal(this.loadSidebarCollapsed());
+
+  private loadSidebarCollapsed(): boolean {
+    try { return localStorage.getItem(AdminShellComponent.SIDEBAR_COLLAPSED_KEY) === '1'; } catch { return false; }
+  }
+
+  toggleSidebar(): void {
+    const next = !this.sidebarCollapsed();
+    this.sidebarCollapsed.set(next);
+    try { localStorage.setItem(AdminShellComponent.SIDEBAR_COLLAPSED_KEY, next ? '1' : '0'); } catch {}
+  }
 
   logout(): void {
     this.adminAuth.logout();
