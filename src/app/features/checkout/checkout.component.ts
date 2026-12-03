@@ -152,7 +152,7 @@ interface SavedAddress {
 
     @if (error()) { <p class="text-danger">{{ error() }}</p> }
 
-    <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="placing()">
+    <button type="submit" class="tp-btn tp-btn-2 w-100 py-3 tfa-pay-btn" [disabled]="placing()" [class.tfa-pay-btn-disabled]="placing()">
       {{ placing() ? 'Processing...' : 'Pay ₹' + (quote()?.total ?? cart.summary()?.subtotal ?? 0 | number:'1.2-2') }}
     </button>
 
@@ -161,7 +161,12 @@ interface SavedAddress {
     </div>
     </form>
   </div>
-  `
+  `,
+  styles: [`
+    /* .tp-btn has no :disabled look of its own, so a disabled Pay button otherwise still reads
+     * as fully clickable - grey it out visually while a payment is in flight. */
+    .tfa-pay-btn-disabled { opacity: 0.6; cursor: not-allowed; filter: grayscale(40%); }
+  `]
 })
 export class CheckoutComponent implements OnInit {
   cart = inject(CartService);
@@ -366,6 +371,12 @@ export class CheckoutComponent implements OnInit {
   }
 
   placeOrder(): void {
+    // Belt-and-braces guard against a double submit: the button's own [disabled]="placing()"
+    // should already stop this, but Razorpay's modal.ondismiss can fire placing.set(false) in a
+    // race with its own success handler (see launchRazorpay below), so this re-checks instead
+    // of trusting the template binding alone.
+    if (this.placing()) { return; }
+
     this.error.set('');
 
     if (this.showNewAddressForm() || !this.selectedAddressId()) {
@@ -410,6 +421,11 @@ export class CheckoutComponent implements OnInit {
   }
 
   private launchRazorpay(order: CreateOrderResponse): void {
+    // Razorpay can fire modal.ondismiss even on a successful payment (it closes the checkout
+    // modal right around when it also invokes handler below), so ondismiss alone re-enabling
+    // the Pay button raced against verifyPayment() still running - this flag tracks whether
+    // handler already took over, so a same-tick/late ondismiss can no longer undo that.
+    let paymentHandled = false;
     const options = {
       key: order.razorpayKeyId,
       amount: Math.round(order.totalAmount * 100),
@@ -419,8 +435,8 @@ export class CheckoutComponent implements OnInit {
       order_id: order.razorpayOrderId,
       prefill: { contact: this.auth.currentUser()?.phone, email: this.auth.currentUser()?.email },
       theme: { color: '#B8863F' },
-      handler: (response: any) => this.verifyPayment(order.orderId, response),
-      modal: { ondismiss: () => this.placing.set(false) }
+      handler: (response: any) => { paymentHandled = true; this.verifyPayment(order.orderId, response); },
+      modal: { ondismiss: () => { if (!paymentHandled) { this.placing.set(false); } } }
     };
     const rzp = new Razorpay(options);
     rzp.open();

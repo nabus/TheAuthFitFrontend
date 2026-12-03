@@ -197,7 +197,7 @@ export class OrderDetailComponent implements OnInit {
   private auth = inject(AuthService);
   private cart = inject(CartService);
 
-  readonly accent = '#0989FF';
+  readonly accent = '#198754'; // same green as a PAID/SUCCESS/DELIVERED badge elsewhere in the store
   order = signal<OrderDetail | null>(null);
   loading = signal(true);
   paying = signal(false);
