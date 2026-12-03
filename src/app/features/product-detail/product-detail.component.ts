@@ -881,14 +881,14 @@ export class ProductDetailComponent implements OnInit {
     const pincode = this.pincodeInput();
     this.pincodeChecking.set(true);
     this.pincodeError.set(null);
-    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; state: string | null }>(
+    this.http.get<{ serviceable: boolean; estimatedDelivery: string | null; codAvailable: boolean; city: string | null; district: string | null; state: string | null }>(
       `${environment.apiBaseUrl}/lookup/pincode-serviceability`, { params: { pincode } }
     ).subscribe({
       next: (r) => {
         this.pincodeChecking.set(false);
         const result = {
           pincode, serviceable: r.serviceable, estimatedDelivery: r.estimatedDelivery,
-          codAvailable: r.codAvailable, city: r.city, state: r.state
+          codAvailable: r.codAvailable, city: r.city, district: r.district, state: r.state
         };
         this.pincodeResult.set(result);
         try { localStorage.setItem(ProductDetailComponent.PINCODE_STORAGE_KEY, JSON.stringify(result)); } catch {}
@@ -902,10 +902,13 @@ export class ProductDetailComponent implements OnInit {
 
   /** "Mumbai, Maharashtra" / "Mumbai" / "Maharashtra" / '' depending on what the location
    * lookup actually found - @if in the template treats the empty string as falsy, so this
-   * doubles as the "don't show a location line at all" case. */
-  locationLabel(r: { city: string | null; state: string | null }): string {
-    if (r.city && r.state) return `${r.city}, ${r.state}`;
-    return r.city || r.state || '';
+   * doubles as the "don't show a location line at all" case. Uses `district` (the real
+   * city/district name) rather than `city` (the India Post office's own local-area name, e.g.
+   * "Badonwala" for a Doiwala pincode) - the PO name reads as inaccurate to a shopper who knows
+   * their own city, so this matches the same label checkout's pincode check now shows. */
+  locationLabel(r: { district: string | null; state: string | null }): string {
+    if (r.district && r.state) return `${r.district}, ${r.state}`;
+    return r.district || r.state || '';
   }
 
   onGalleryClick(): void {
