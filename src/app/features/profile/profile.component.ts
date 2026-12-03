@@ -30,14 +30,15 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
 
         <div class="mb-3">
           <label class="form-label">Full name <span class="text-danger">*</span></label>
-          <input class="form-control" [class.is-invalid]="nameError()" [(ngModel)]="fullName" name="fullName" maxlength="200" autocomplete="name" />
+          <input class="form-control" [class.is-invalid]="nameError()" [ngModel]="fullName" (ngModelChange)="onFullNameChange($event)" name="fullName" maxlength="200" autocomplete="name" />
           @if (nameError()) { <div class="invalid-feedback d-block">{{ nameError() }}</div> }
         </div>
 
         <div class="mb-3">
           <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
-          <input class="form-control" [class.is-invalid]="emailError()" type="email" [(ngModel)]="email" name="email" maxlength="200" autocomplete="email" />
+          <input class="form-control" [class.is-invalid]="emailError()" type="email" [ngModel]="email" (ngModelChange)="onEmailChange($event)" name="email" maxlength="200" autocomplete="email" />
           @if (emailError()) { <div class="invalid-feedback d-block">{{ emailError() }}</div> }
+          <div class="form-text">Adding your email gets you invoices and order updates in your inbox too.</div>
         </div>
 
         <div class="mb-4">
@@ -91,24 +92,39 @@ export class ProfileComponent implements OnInit {
 
   private readonly emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+  /** Re-run on every keystroke (see the template's (ngModelChange) handlers below) as well as
+   * on Save, so a field's red error clears the instant it's actually fixed instead of staying
+   * stuck until the next Save click. */
+  private validateName(): void {
+    this.nameError.set(this.fullName.trim().length < 2 ? 'Enter your full name.' : '');
+  }
+
+  private validateEmail(): void {
+    const email = this.email.trim();
+    this.emailError.set(email.length > 0 && !this.emailPattern.test(email) ? 'Enter a valid email address.' : '');
+  }
+
+  onFullNameChange(value: string): void {
+    this.fullName = value;
+    this.validateName();
+  }
+
+  onEmailChange(value: string): void {
+    this.email = value;
+    this.validateEmail();
+  }
+
   save(): void {
     this.error.set('');
-    this.nameError.set('');
-    this.emailError.set('');
-
-    const name = this.fullName.trim();
-    if (name.length < 2) {
-      this.nameError.set('Enter your full name.');
-    }
-
-    const email = this.email.trim();
-    if (email.length > 0 && !this.emailPattern.test(email)) {
-      this.emailError.set('Enter a valid email address.');
-    }
+    this.validateName();
+    this.validateEmail();
 
     if (this.nameError() || this.emailError()) {
       return;
     }
+
+    const name = this.fullName.trim();
+    const email = this.email.trim();
 
     this.saving.set(true);
     this.http.put<Profile>(`${environment.apiBaseUrl}/account/profile`, {

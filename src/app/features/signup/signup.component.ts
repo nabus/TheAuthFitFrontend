@@ -34,6 +34,7 @@ type Step = 'DETAILS' | 'VERIFY';
         <div class="mb-3">
           <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
           <input class="form-control" type="email" [(ngModel)]="email" name="email" placeholder="you@example.com" />
+          <div class="form-text">Adding your email gets you invoices and order updates in your inbox too.</div>
         </div>
         @if (error()) { <p class="text-danger small">{{ error() }}</p> }
         <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!fullName || !phone || sending()">

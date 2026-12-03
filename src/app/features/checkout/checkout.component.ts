@@ -62,16 +62,19 @@ interface SavedAddress {
       @if (showNewAddressForm()) {
         <div class="row g-3">
           <div class="col-12">
-            <input class="form-control" [class.is-invalid]="fieldErrors().line1" placeholder="Address line 1 *" name="line1" [(ngModel)]="address.line1" />
+            <input class="form-control" [class.is-invalid]="fieldErrors().line1" placeholder="Address line 1 *" name="line1"
+                   [ngModel]="address.line1" (ngModelChange)="onAddressFieldChange('line1', $event)" />
             @if (fieldErrors().line1) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().line1 }}</p> }
           </div>
           <div class="col-12"><input class="form-control" placeholder="Address line 2 (optional)" name="line2" [(ngModel)]="address.line2" /></div>
           <div class="col-md-4">
-            <input class="form-control" [class.is-invalid]="fieldErrors().city" placeholder="City *" name="city" [(ngModel)]="address.city" />
+            <input class="form-control" [class.is-invalid]="fieldErrors().city" placeholder="City *" name="city"
+                   [ngModel]="address.city" (ngModelChange)="onAddressFieldChange('city', $event)" />
             @if (fieldErrors().city) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().city }}</p> }
           </div>
           <div class="col-md-4">
-            <input class="form-control" [class.is-invalid]="fieldErrors().state" placeholder="State *" name="state" [(ngModel)]="address.state" />
+            <input class="form-control" [class.is-invalid]="fieldErrors().state" placeholder="State *" name="state"
+                   [ngModel]="address.state" (ngModelChange)="onAddressFieldChange('state', $event)" />
             @if (fieldErrors().state) { <p class="small text-danger mt-1 mb-0">{{ fieldErrors().state }}</p> }
           </div>
           <div class="col-md-4">
@@ -282,10 +285,19 @@ export class CheckoutComponent implements OnInit {
     if (preferred) this.selectedAddressId.set(preferred.id);
   }
 
+  /** line1/city/state share the same plain-string pattern: write the typed value into
+   * `address`, then re-run that one field's validation so its red error clears the instant
+   * it becomes valid, rather than staying stuck until the next Pay click. */
+  onAddressFieldChange(field: 'line1' | 'city' | 'state', value: string): void {
+    this.address[field] = value;
+    this.validateField(field);
+  }
+
   onPincodeChange(value: string): void {
     const digitsOnly = (value || '').replace(/\D/g, '').slice(0, 6);
     this.address.pincode = digitsOnly;
     this.pincodeError.set(null);
+    this.validateField('pincode');
     if (digitsOnly.length === 6) {
       this.checkPincode(digitsOnly);
     } else {
@@ -304,14 +316,48 @@ export class CheckoutComponent implements OnInit {
         // Auto-fills City/State so the shopper doesn't have to type them - independent of
         // whether Shiprocket can actually deliver there, since these come from a separate
         // postal lookup (see PincodeLookupService) and are real either way.
-        if (r.city) this.address.city = r.city;
-        if (r.state) this.address.state = r.state;
+        if (r.city) { this.address.city = r.city; this.validateField('city'); }
+        if (r.state) { this.address.state = r.state; this.validateField('state'); }
+        // The serviceability result decides part of the pincode's own validity (see
+        // validateField) - re-check now that it's in, rather than waiting for the next Pay
+        // click, so "Sorry, we don't deliver here yet." appears/clears live too.
+        this.validateField('pincode');
       },
       error: (err) => {
         this.pincodeChecking.set(false);
         this.pincodeError.set(err?.error?.message ?? 'Could not check delivery for this pincode right now.');
       }
     });
+  }
+
+  /** Single source of truth for one field's validity, used both for live feedback (called on
+   * every keystroke above) and for the Pay-click gate in placeOrder() - so the two never
+   * disagree, and a field's error clears the moment it's actually fixed. */
+  validateField(field: 'line1' | 'city' | 'state' | 'pincode'): void {
+    const next = { ...this.fieldErrors() };
+    switch (field) {
+      case 'line1':
+        if (this.address.line1.trim()) delete next.line1; else next.line1 = 'Address line 1 is required.';
+        break;
+      case 'city':
+        if (this.address.city.trim()) delete next.city; else next.city = 'City is required.';
+        break;
+      case 'state':
+        if (this.address.state.trim()) delete next.state; else next.state = 'State is required.';
+        break;
+      case 'pincode':
+        if (!this.address.pincode.trim()) {
+          next.pincode = 'Pincode is required.';
+        } else if (this.address.pincode.length !== 6) {
+          next.pincode = 'Enter a valid 6-digit pincode.';
+        } else {
+          const r = this.pincodeResult();
+          if (r && r.pincode === this.address.pincode && !r.serviceable) next.pincode = "Sorry, we don't deliver here yet.";
+          else delete next.pincode;
+        }
+        break;
+    }
+    this.fieldErrors.set(next);
   }
 
   locationLabel(r: { city: string | null; state: string | null }): string {
@@ -323,22 +369,11 @@ export class CheckoutComponent implements OnInit {
     this.error.set('');
 
     if (this.showNewAddressForm() || !this.selectedAddressId()) {
-      const errors: { line1?: string; city?: string; state?: string; pincode?: string } = {};
-      if (!this.address.line1.trim()) errors.line1 = 'Address line 1 is required.';
-      if (!this.address.city.trim()) errors.city = 'City is required.';
-      if (!this.address.state.trim()) errors.state = 'State is required.';
-      if (!this.address.pincode.trim()) {
-        errors.pincode = 'Pincode is required.';
-      } else if (this.address.pincode.length !== 6) {
-        errors.pincode = 'Enter a valid 6-digit pincode.';
-      } else {
-        const r = this.pincodeResult();
-        if (r && r.pincode === this.address.pincode && !r.serviceable) {
-          errors.pincode = "Sorry, we don't deliver here yet.";
-        }
-      }
-      this.fieldErrors.set(errors);
-      if (Object.keys(errors).length > 0) {
+      this.validateField('line1');
+      this.validateField('city');
+      this.validateField('state');
+      this.validateField('pincode');
+      if (Object.keys(this.fieldErrors()).length > 0) {
         this.error.set('Please fix the highlighted fields before paying.');
         return;
       }
