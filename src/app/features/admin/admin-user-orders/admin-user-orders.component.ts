@@ -1,5 +1,6 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { environment } from '../../../../environments/environment';
@@ -39,7 +40,7 @@ interface AdminOrderItemDetail {
 @Component({
   selector: 'tfa-admin-user-orders',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
   <a routerLink="/secure-admin/users" class="small d-inline-flex align-items-center gap-1 mb-3 text-decoration-none">
     <i class="bi bi-arrow-left"></i> Back to Users
@@ -71,6 +72,53 @@ interface AdminOrderItemDetail {
     </div>
 
     <h2 class="fs-5 mb-3">Purchase history</h2>
+
+    <!-- Same filter set/layout as the main Orders page (admin-orders.component.ts), minus its
+         name/phone search box - that's redundant here since the list is already scoped to this
+         one customer. Order # search is kept since it's still useful on a long history. -->
+    <div class="tfa-card rounded-3 p-3 mb-3">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label small mb-1">Order #</label>
+          <input class="form-control form-control-sm" placeholder="Search order number"
+                 [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Status</label>
+          <select class="form-select form-select-sm" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); goToPage(1)">
+            <option [ngValue]="undefined">All statuses</option>
+            <option value="PENDING_PAYMENT">Pending payment</option>
+            <option value="PAID">Paid</option>
+            <option value="PACKED">Packed</option>
+            <option value="SHIPPED">Shipped</option>
+            <option value="DELIVERED">Delivered</option>
+            <option value="CANCELLED">Cancelled</option>
+            <option value="RETURNED">Returned</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Payment</label>
+          <select class="form-select form-select-sm" [ngModel]="paymentStatusFilter()" (ngModelChange)="paymentStatusFilter.set($event); goToPage(1)">
+            <option [ngValue]="undefined">Any payment status</option>
+            <option value="PENDING">Pending</option>
+            <option value="SUCCESS">Success</option>
+            <option value="FAILED">Failed</option>
+            <option value="REFUNDED">Refunded</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Placed from</label>
+          <input type="date" class="form-control form-control-sm" [ngModel]="dateFrom()" (ngModelChange)="dateFrom.set($event); goToPage(1)" />
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small mb-1">Placed to</label>
+          <input type="date" class="form-control form-control-sm" [ngModel]="dateTo()" (ngModelChange)="dateTo.set($event); goToPage(1)" />
+        </div>
+        <div class="col-md-1">
+          <button class="btn btn-sm btn-outline-secondary w-100" (click)="clearFilters()">Clear</button>
+        </div>
+      </div>
+    </div>
 
     @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
 
@@ -138,7 +186,7 @@ interface AdminOrderItemDetail {
               </tr>
             }
           } @empty {
-            <tr><td colspan="8" class="text-muted">{{ ordersLoading() ? 'Loading...' : 'This customer has not placed any orders yet.' }}</td></tr>
+            <tr><td colspan="8" class="text-muted">{{ ordersLoading() ? 'Loading...' : (hasActiveFilters() ? 'No orders match these filters.' : 'This customer has not placed any orders yet.') }}</td></tr>
           }
         </tbody>
       </table>
@@ -157,7 +205,7 @@ interface AdminOrderItemDetail {
   }
   `
 })
-export class AdminUserOrdersComponent implements OnInit {
+export class AdminUserOrdersComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -169,6 +217,19 @@ export class AdminUserOrdersComponent implements OnInit {
 
   orders = signal<AdminOrderRow[]>([]);
   ordersLoading = signal(true);
+
+  // Same filter set as the main Orders page (admin-orders.component.ts) - see that file for why
+  // the search debounces instead of refetching on every keystroke.
+  statusFilter = signal<string | undefined>(undefined);
+  paymentStatusFilter = signal<string | undefined>(undefined);
+  dateFrom = signal<string | undefined>(undefined);
+  dateTo = signal<string | undefined>(undefined);
+  searchTerm = signal('');
+  private searchDebounce: ReturnType<typeof setTimeout> | undefined;
+
+  hasActiveFilters(): boolean {
+    return !!this.statusFilter() || !!this.paymentStatusFilter() || !!this.dateFrom() || !!this.dateTo() || this.searchTerm().trim().length > 0;
+  }
 
   // Expandable-row item detail, loaded lazily (one GET /admin/orders/{id} per order the admin
   // actually opens) rather than up front - the orders list itself stays fast, and most orders
@@ -191,6 +252,23 @@ export class AdminUserOrdersComponent implements OnInit {
     this.loadOrders();
   }
 
+  ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
+
+  onSearchChange(value: string): void {
+    this.searchTerm.set(value);
+    clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => this.goToPage(1), 350);
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set(undefined);
+    this.paymentStatusFilter.set(undefined);
+    this.dateFrom.set(undefined);
+    this.dateTo.set(undefined);
+    this.searchTerm.set('');
+    this.goToPage(1);
+  }
+
   private loadUser(): void {
     this.userLoading.set(true);
     this.http.get<AdminUserDetail>(`${environment.apiBaseUrl}/admin/users/${this.userId}`).subscribe({
@@ -206,7 +284,12 @@ export class AdminUserOrdersComponent implements OnInit {
 
   private loadOrders(): void {
     this.ordersLoading.set(true);
-    const params = new HttpParams().set('userId', this.userId).set('page', this.page()).set('pageSize', this.pageSize);
+    let params = new HttpParams().set('userId', this.userId).set('page', this.page()).set('pageSize', this.pageSize);
+    if (this.statusFilter()) params = params.set('status', this.statusFilter()!);
+    if (this.paymentStatusFilter()) params = params.set('paymentStatus', this.paymentStatusFilter()!);
+    if (this.dateFrom()) params = params.set('dateFrom', this.dateFrom()!);
+    if (this.dateTo()) params = params.set('dateTo', this.dateTo()!);
+    if (this.searchTerm().trim()) params = params.set('search', this.searchTerm().trim());
     this.http.get<{ items: AdminOrderRow[]; totalCount: number }>(`${environment.apiBaseUrl}/admin/orders`, { params }).subscribe({
       next: (r) => { this.orders.set(r.items); this.totalCount.set(r.totalCount); this.ordersLoading.set(false); },
       error: () => { this.ordersLoading.set(false); this.message.set('Could not load this customer’s orders.'); }
