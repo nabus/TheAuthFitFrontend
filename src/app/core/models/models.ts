@@ -1,3 +1,13 @@
+/** Generic page wrapper for server-side-paged list endpoints (order history, referred orders).
+ * totalCount is the count across every row matching the current filters, not just items.length,
+ * so the UI can work out how many pages exist. */
+export interface PagedResult<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface ProductListItem {
   id: string;
   name: string;
@@ -196,7 +206,10 @@ export interface ReferralSummary {
   bankDetail?: ReferralBankDetail;
   totalEarned: number;
   pendingAmount: number;
+  /** The CURRENT PAGE of referred orders only, per whatever date/order-ID filter is active -
+   * see ordersTotalCount for the full filtered row count used to drive pagination. */
   orders: ReferralOrderRow[];
+  ordersTotalCount: number;
 }
 
 export interface AdminReferralOrderRow {

@@ -1,10 +1,14 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { CartService } from '../../core/services/cart.service';
+import { PagedResult } from '../../core/models/models';
 import { environment } from '../../../environments/environment';
+
+type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
 
 declare const Razorpay: any;
 
@@ -14,7 +18,7 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
 @Component({
   selector: 'tfa-account',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FormsModule],
   template: `
   <div class="container tfa-account py-5">
     @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
@@ -38,6 +42,25 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     </div>
 
     <h2 class="fs-5 mb-3">Order history</h2>
+
+    <div class="tfa-order-filters mb-3">
+      <div class="btn-group btn-group-sm" role="group">
+        <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='thisMonth'" (click)="setPreset('thisMonth')">This month</button>
+        <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='lastMonth'" (click)="setPreset('lastMonth')">Last month</button>
+        <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='last3Months'" (click)="setPreset('last3Months')">Last 3 months</button>
+        <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='custom'" (click)="setPreset('custom')">Custom range</button>
+      </div>
+      @if (datePreset() === 'custom') {
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customFrom" (change)="applyFilters()" />
+          <span class="text-muted small">to</span>
+          <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customTo" (change)="applyFilters()" />
+        </div>
+      }
+      <input class="form-control form-control-sm" style="max-width:200px;" placeholder="Search order ID"
+             [(ngModel)]="orderIdFilter" (ngModelChange)="scheduleFilterApply()" />
+    </div>
+
     <div class="rounded-3 p-3 d-none d-md-block" style="border:1px solid var(--tp-border-primary);">
       <table class="table mb-0">
         <thead><tr><th>Order #</th><th>Total</th><th>Status</th><th>Payment</th><th>Placed</th><th></th></tr></thead>
@@ -95,6 +118,16 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
       }
     </div>
 
+    @if (totalCount() > pageSize) {
+      <div class="d-flex justify-content-between align-items-center mt-3">
+        <span class="small text-muted">Page {{ page() }} of {{ totalPages() }} &middot; {{ totalCount() }} order{{ totalCount() === 1 ? '' : 's' }}</span>
+        <div class="btn-group btn-group-sm">
+          <button type="button" class="btn tfa-preset-btn" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+          <button type="button" class="btn tfa-preset-btn" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+        </div>
+      </div>
+    }
+
     <h2 class="fs-5 mb-3 mt-5">Saved addresses</h2>
     <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
       @if (addresses().length === 0) {
@@ -129,6 +162,10 @@ interface SavedAddress { id: string; label?: string; line1: string; line2?: stri
     .tfa-account-btn { border: 1px solid var(--tp-border-primary); white-space: nowrap; }
     .tfa-account-btn i { margin-right: 0.3rem; font-size: 0.9em; }
     .tfa-signout-mobile { display: none; }
+
+    .tfa-order-filters { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .tfa-preset-btn { border: 1px solid var(--tp-border-primary); }
+    .tfa-preset-btn.active { background: var(--tfa-moss, #4A5A3F); border-color: var(--tfa-moss, #4A5A3F); color: #fff; }
 
     .tfa-order-list { display: flex; flex-direction: column; gap: 0.75rem; }
     .tfa-order-card {
@@ -186,10 +223,77 @@ export class AccountComponent implements OnInit {
   payingId = signal<string | null>(null);
   message = signal('');
 
+  // ---------- Order history: filters + pagination ----------
+  // Defaults to "This month" so a shopper's whole order history doesn't load at once - see
+  // resolveDateRange() for how each preset becomes a concrete from/to date sent to the server.
+  datePreset = signal<DatePreset>('thisMonth');
+  customFrom = '';
+  customTo = '';
+  orderIdFilter = '';
+  page = signal(1);
+  totalCount = signal(0);
+  readonly pageSize = 10;
+  totalPages = computed(() => Math.max(1, Math.ceil(this.totalCount() / this.pageSize)));
+  private filterDebounce?: ReturnType<typeof setTimeout>;
+
   ngOnInit(): void {
     this.loadOrders();
     this.loadAddresses();
     this.loadRazorpayScript();
+  }
+
+  setPreset(preset: DatePreset): void {
+    this.datePreset.set(preset);
+    if (preset !== 'custom') this.applyFilters();
+  }
+
+  /** Debounced so the order-ID box doesn't fire a request on every keystroke - same pattern
+   * as the Shop page's price-range slider. */
+  scheduleFilterApply(): void {
+    clearTimeout(this.filterDebounce);
+    this.filterDebounce = setTimeout(() => this.applyFilters(), 350);
+  }
+
+  applyFilters(): void {
+    this.page.set(1);
+    this.loadOrders();
+  }
+
+  goToPage(p: number): void {
+    if (p < 1 || p > this.totalPages()) return;
+    this.page.set(p);
+    this.loadOrders();
+  }
+
+  private fmtDate(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /** Resolves the active preset (or the custom pair) into concrete from/to calendar dates to
+   * send to the server. Built from local date parts rather than toISOString(), which would
+   * shift by the browser's UTC offset and silently drop/add a day for anyone not on UTC. */
+  private resolveDateRange(): { from: string | null; to: string | null } {
+    const now = new Date();
+    switch (this.datePreset()) {
+      case 'thisMonth': {
+        const from = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { from: this.fmtDate(from), to: this.fmtDate(now) };
+      }
+      case 'lastMonth': {
+        const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const to = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: this.fmtDate(from), to: this.fmtDate(to) };
+      }
+      case 'last3Months': {
+        const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+        return { from: this.fmtDate(from), to: this.fmtDate(now) };
+      }
+      case 'custom':
+        return { from: this.customFrom || null, to: this.customTo || null };
+    }
   }
 
   private loadAddresses(): void {
@@ -204,7 +308,17 @@ export class AccountComponent implements OnInit {
   }
 
   private loadOrders(): void {
-    this.http.get<OrderSummary[]>(`${environment.apiBaseUrl}/orders/my`).subscribe((r) => this.orders.set(r));
+    const { from, to } = this.resolveDateRange();
+    const params: Record<string, string | number> = { page: this.page(), pageSize: this.pageSize };
+    if (from) params['dateFrom'] = from;
+    if (to) params['dateTo'] = to;
+    const q = this.orderIdFilter.trim();
+    if (q) params['orderNumber'] = q;
+
+    this.http.get<PagedResult<OrderSummary>>(`${environment.apiBaseUrl}/orders/my`, { params }).subscribe((r) => {
+      this.orders.set(r.items);
+      this.totalCount.set(r.totalCount);
+    });
   }
 
   private loadRazorpayScript(): void {

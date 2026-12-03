@@ -1,9 +1,11 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { ReferralSummary } from '../../core/models/models';
+
+type DatePreset = 'thisMonth' | 'lastMonth' | 'last3Months' | 'custom';
 
 /**
  * Customer-facing Refer & Earn page: shows the shopper's own shareable code/link, lets them
@@ -75,27 +77,63 @@ import { ReferralSummary } from '../../core/models/models';
       </div>
 
       <h2 class="fs-5 mb-3">Referred orders</h2>
-      <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
-        <table class="table mb-0">
-          <thead><tr><th>Order #</th><th>Placed</th><th>Order value</th><th>Commission</th><th>Status</th></tr></thead>
-          <tbody>
-            @for (o of s.orders; track o.id) {
-              <tr>
-                <td class="fw-semibold">{{ o.orderNumber }}</td>
-                <td>{{ o.placedAt | date:'mediumDate' }}</td>
-                <td>&#8377;{{ o.orderValue | number:'1.2-2' }}</td>
-                <td>&#8377;{{ o.commissionAmount | number:'1.2-2' }} ({{ o.commissionRate }}%)</td>
-                <td><span [class]="statusClass(o.displayStatus)">{{ statusLabel(o.displayStatus) }}</span></td>
-              </tr>
-            } @empty {
-              <tr><td colspan="5" class="text-muted">No referrals yet - share your link above to get started.</td></tr>
-            }
-          </tbody>
-        </table>
+
+      <div class="tfa-order-filters mb-3">
+        <div class="btn-group btn-group-sm" role="group">
+          <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='thisMonth'" (click)="setPreset('thisMonth')">This month</button>
+          <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='lastMonth'" (click)="setPreset('lastMonth')">Last month</button>
+          <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='last3Months'" (click)="setPreset('last3Months')">Last 3 months</button>
+          <button type="button" class="btn tfa-preset-btn" [class.active]="datePreset()==='custom'" (click)="setPreset('custom')">Custom range</button>
+        </div>
+        @if (datePreset() === 'custom') {
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customFrom" (change)="applyFilters()" />
+            <span class="text-muted small">to</span>
+            <input type="date" class="form-control form-control-sm" style="max-width:155px;" [(ngModel)]="customTo" (change)="applyFilters()" />
+          </div>
+        }
+        <input class="form-control form-control-sm" style="max-width:200px;" placeholder="Search order ID"
+               [(ngModel)]="orderIdFilter" (ngModelChange)="scheduleFilterApply()" />
       </div>
+
+      <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
+        <div class="table-responsive">
+          <table class="table mb-0" style="min-width: 560px;">
+            <thead><tr><th>Order #</th><th>Placed</th><th>Order value</th><th>Commission</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (o of s.orders; track o.id) {
+                <tr>
+                  <td class="fw-semibold">{{ o.orderNumber }}</td>
+                  <td class="text-nowrap">{{ o.placedAt | date:'mediumDate' }}</td>
+                  <td class="text-nowrap">&#8377;{{ o.orderValue | number:'1.2-2' }}</td>
+                  <td class="text-nowrap">&#8377;{{ o.commissionAmount | number:'1.2-2' }} ({{ o.commissionRate }}%)</td>
+                  <td><span [class]="statusClass(o.displayStatus)">{{ statusLabel(o.displayStatus) }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="text-muted">No referrals yet - share your link above to get started.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      @if (s.ordersTotalCount > pageSize) {
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <span class="small text-muted">Page {{ page() }} of {{ totalPages() }} &middot; {{ s.ordersTotalCount }} order{{ s.ordersTotalCount === 1 ? '' : 's' }}</span>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn tfa-preset-btn" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+            <button type="button" class="btn tfa-preset-btn" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+          </div>
+        </div>
+      }
     }
   </div>
-  `
+  `,
+  styles: [`
+    .tfa-order-filters { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .tfa-preset-btn { border: 1px solid var(--tp-border-primary); }
+    .tfa-preset-btn.active { background: var(--tfa-moss, #4A5A3F); border-color: var(--tfa-moss, #4A5A3F); color: #fff; }
+  `]
 })
 export class ReferEarnComponent implements OnInit {
   private http = inject(HttpClient);
@@ -109,8 +147,25 @@ export class ReferEarnComponent implements OnInit {
 
   bank = { accountHolderName: '', accountNumber: '', ifsc: '' };
 
+  // ---------- Referred orders: filters + pagination ----------
+  // Defaults to "This month" so the table doesn't load a referrer's entire history at once -
+  // see resolveDateRange() for how each preset becomes a concrete from/to date sent to the
+  // server, and reloadOrders() for why pagination/filter changes don't re-run the bank-detail
+  // prefill that ngOnInit does on first load.
+  datePreset = signal<DatePreset>('thisMonth');
+  customFrom = '';
+  customTo = '';
+  orderIdFilter = '';
+  page = signal(1);
+  readonly pageSize = 10;
+  totalPages = computed(() => {
+    const total = this.summary()?.ordersTotalCount ?? 0;
+    return Math.max(1, Math.ceil(total / this.pageSize));
+  });
+  private filterDebounce?: ReturnType<typeof setTimeout>;
+
   ngOnInit(): void {
-    this.http.get<ReferralSummary>(`${environment.apiBaseUrl}/referrals/me`).subscribe({
+    this.http.get<ReferralSummary>(`${environment.apiBaseUrl}/referrals/me`, { params: this.buildParams() }).subscribe({
       next: (r) => {
         this.summary.set(r);
         if (r.bankDetail) {
@@ -120,6 +175,79 @@ export class ReferEarnComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => this.loading.set(false)
+    });
+  }
+
+  setPreset(preset: DatePreset): void {
+    this.datePreset.set(preset);
+    if (preset !== 'custom') this.applyFilters();
+  }
+
+  /** Debounced so the order-ID box doesn't fire a request on every keystroke. */
+  scheduleFilterApply(): void {
+    clearTimeout(this.filterDebounce);
+    this.filterDebounce = setTimeout(() => this.applyFilters(), 350);
+  }
+
+  applyFilters(): void {
+    this.page.set(1);
+    this.reloadOrders();
+  }
+
+  goToPage(p: number): void {
+    if (p < 1 || p > this.totalPages()) return;
+    this.page.set(p);
+    this.reloadOrders();
+  }
+
+  private fmtDate(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  /** Resolves the active preset (or the custom pair) into concrete from/to calendar dates.
+   * Built from local date parts rather than toISOString(), which would shift by the browser's
+   * UTC offset and silently drop/add a day for anyone not on UTC. */
+  private resolveDateRange(): { from: string | null; to: string | null } {
+    const now = new Date();
+    switch (this.datePreset()) {
+      case 'thisMonth': {
+        const from = new Date(now.getFullYear(), now.getMonth(), 1);
+        return { from: this.fmtDate(from), to: this.fmtDate(now) };
+      }
+      case 'lastMonth': {
+        const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        const to = new Date(now.getFullYear(), now.getMonth(), 0);
+        return { from: this.fmtDate(from), to: this.fmtDate(to) };
+      }
+      case 'last3Months': {
+        const from = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+        return { from: this.fmtDate(from), to: this.fmtDate(now) };
+      }
+      case 'custom':
+        return { from: this.customFrom || null, to: this.customTo || null };
+    }
+  }
+
+  private buildParams(): Record<string, string | number> {
+    const { from, to } = this.resolveDateRange();
+    const params: Record<string, string | number> = { page: this.page(), pageSize: this.pageSize };
+    if (from) params['dateFrom'] = from;
+    if (to) params['dateTo'] = to;
+    const q = this.orderIdFilter.trim();
+    if (q) params['orderNumber'] = q;
+    return params;
+  }
+
+  /** Used by pagination/filter changes (not ngOnInit) - /referrals/me returns the whole
+   * summary every time, but this only patches the orders slice and its total count, leaving
+   * the bank-details form (and its prefill) alone so an in-progress edit there isn't
+   * clobbered by a background reload triggered from the table below. */
+  private reloadOrders(): void {
+    this.http.get<ReferralSummary>(`${environment.apiBaseUrl}/referrals/me`, { params: this.buildParams() }).subscribe((r) => {
+      this.summary.update((s) => s ? { ...s, orders: r.orders, ordersTotalCount: r.ordersTotalCount } : r);
     });
   }
 
