@@ -6,6 +6,25 @@
   <base href="/" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" type="image/x-icon" href="favicon.ico" />
+
+  <!-- Site-wide default link-preview tags (logo + tagline) - shown whenever the homepage or any
+       non-product link is shared. This is a plain client-rendered SPA with no server-side
+       rendering, so these static tags are all a crawler (WhatsApp, Telegram, Facebook, etc, none
+       of which run JavaScript) ever sees for any page - EXCEPT /product/:slug, where nginx routes
+       just crawler requests to the backend's ShareController instead, which returns the same
+       tags shaped for that one product (its own photo/title) rather than this default. See
+       ShareController.cs and the "Product link previews (crawler shim)" section of
+       deployment-guide.md for the other half of this. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="The Auth Fit" />
+  <meta property="og:title" content="The Auth Fit | TFA" />
+  <meta property="og:description" content="Considered basics, made to actually fit. Fabrics that hold their shape, sizing that doesn't lie." />
+  <meta property="og:image" content="https://theauthfit.com/assets/brand/logo-black.png" />
+  <meta property="og:url" content="https://theauthfit.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Auth Fit | TFA" />
+  <meta name="twitter:description" content="Considered basics, made to actually fit. Fabrics that hold their shape, sizing that doesn't lie." />
+  <meta name="twitter:image" content="https://theauthfit.com/assets/brand/logo-black.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />

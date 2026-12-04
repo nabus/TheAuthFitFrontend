@@ -140,6 +140,18 @@ interface AdminOrderRow {
                       <option value="CANCELLED">Cancelled</option>
                       <option value="RETURNED">Returned</option>
                     </select>
+                    <!-- Admins reach for "Returned" expecting it to mean the same thing as the
+                         Returns page (a customer sending back a delivered item) - it doesn't.
+                         This is RTO: the whole shipment bounced back from the courier before it
+                         ever reached the customer (refused delivery, bad address, failed
+                         attempts). Spelling that out here, right where the choice is made, is
+                         cheaper than a support ticket later asking why a "return" has no items
+                         to receive back into inventory. -->
+                    @if (o.newStatus === 'RETURNED') {
+                      <div class="form-text small">
+                        Order/shipment came back to you from the courier - RTO (Return to Origin). Not the same as a customer-filed return on the Returns page.
+                      </div>
+                    }
                   </div>
                   <div class="col-md-3">
                     <label class="form-label small mb-1">Courier</label>
@@ -164,7 +176,7 @@ interface AdminOrderRow {
                   </div>
                 </div>
 
-                @if (o.status === 'CANCELLED') {
+                @if (o.status === 'CANCELLED' || o.status === 'RETURNED') {
                   <div class="px-2 pb-2">
                     @if (o.refundId) {
                       <div class="small text-success mt-1">
