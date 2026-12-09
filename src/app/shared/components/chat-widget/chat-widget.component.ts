@@ -9,7 +9,7 @@ const MAX_STORED_TURNS = 20;
 
 const GREETING: ChatTurn = {
   role: 'assistant',
-  content: "Hi! I'm The Auth Fit's support assistant. Ask me about an order, sizing, stock, or our shipping/returns policies."
+  content: "Hi, I'm Fitzy, The Auth Fit's shopping assistant! Ask me about an order, sizing, stock, or our shipping/returns policies."
 };
 
 /**
@@ -30,8 +30,8 @@ const GREETING: ChatTurn = {
       <div class="tfa-chat-panel shadow-lg">
         <div class="tfa-chat-header d-flex align-items-center justify-content-between px-3 py-2">
           <div>
-            <div class="fw-semibold">Support chat</div>
-            <div class="small opacity-75">The Auth Fit</div>
+            <div class="fw-semibold">Fitzy</div>
+            <div class="small opacity-75">The Auth Fit's shopping assistant</div>
           </div>
           <button type="button" class="btn btn-sm btn-link text-white p-0" (click)="close()" aria-label="Close chat">
             <i class="bi bi-x-lg"></i>
@@ -68,7 +68,7 @@ const GREETING: ChatTurn = {
             [disabled]="loading()"
             maxlength="2000"
             autocomplete="off" />
-          <button type="submit" class="btn btn-sm btn-dark" [disabled]="loading() || !draft().trim()">
+          <button type="submit" class="btn btn-sm tfa-chat-send" [disabled]="loading() || !draft().trim()">
             <i class="bi bi-send"></i>
           </button>
         </form>
@@ -81,35 +81,50 @@ const GREETING: ChatTurn = {
   </div>
   `,
   styles: [`
+    /* Uses the storefront theme's own brand colors (--tp-theme-primary / --tp-theme-secondary,
+       defined in assets/css/main.css) rather than inventing new ones, so Fitzy reads as part of
+       the site rather than a bolted-on generic widget. Falls back to literal hex values in case
+       this component ever renders somewhere those custom properties aren't defined. */
     .tfa-chat-root { position: fixed; right: 20px; bottom: 20px; z-index: 1050; }
     .tfa-chat-fab {
-      width: 56px; height: 56px; border-radius: 50%; border: none;
-      background: #0A0A0A; color: #fff; font-size: 1.4rem;
+      width: 58px; height: 58px; border-radius: 50%; border: none;
+      background: linear-gradient(135deg, var(--tp-theme-primary, #0989FF), var(--tp-theme-secondary, #821F40));
+      color: #fff; font-size: 1.4rem;
       display: flex; align-items: center; justify-content: center; margin-left: auto;
+      transition: transform .15s ease;
     }
+    .tfa-chat-fab:hover { transform: scale(1.06); }
     .tfa-chat-panel {
       width: 340px; max-width: calc(100vw - 32px); height: 460px; max-height: 70vh;
-      background: #fff; border-radius: 12px; overflow: hidden;
+      background: #fff; border-radius: 14px; overflow: hidden;
       display: flex; flex-direction: column; margin-bottom: 12px;
+      box-shadow: 0 10px 30px rgba(9, 137, 255, 0.18);
     }
-    .tfa-chat-header { background: #0A0A0A; color: #fff; }
-    .tfa-chat-messages { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .tfa-chat-header {
+      background: linear-gradient(135deg, var(--tp-theme-primary, #0989FF), var(--tp-theme-secondary, #821F40));
+      color: #fff;
+    }
+    .tfa-chat-messages { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #fbfcff; }
     .tfa-chat-row { display: flex; }
     .tfa-chat-row-user { justify-content: flex-end; }
     .tfa-chat-bubble {
-      max-width: 85%; padding: 8px 12px; border-radius: 10px; background: #f1f1f1;
+      max-width: 85%; padding: 8px 12px; border-radius: 12px; background: #eef2f7; color: #1a1a1a;
       font-size: 0.9rem; white-space: pre-line; word-break: break-word;
     }
-    .tfa-chat-bubble-user { background: #0A0A0A; color: #fff; }
+    .tfa-chat-bubble-user { background: var(--tp-theme-primary, #0989FF); color: #fff; }
     .tfa-chat-bubble-error { background: #fdecea; color: #8a1f11; }
     .tfa-chat-typing span {
       display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%;
-      background: #888; opacity: 0.4; animation: tfa-chat-blink 1.2s infinite;
+      background: var(--tp-theme-primary, #0989FF); opacity: 0.4; animation: tfa-chat-blink 1.2s infinite;
     }
     .tfa-chat-typing span:nth-child(2) { animation-delay: 0.2s; }
     .tfa-chat-typing span:nth-child(3) { animation-delay: 0.4s; }
     @keyframes tfa-chat-blink { 0%, 80%, 100% { opacity: 0.4; } 40% { opacity: 1; } }
     .tfa-chat-input { border-top: 1px solid #eee; }
+    .tfa-chat-send {
+      background: var(--tp-theme-primary, #0989FF); color: #fff; border: none;
+    }
+    .tfa-chat-send:disabled { opacity: 0.5; }
   `]
 })
 export class ChatWidgetComponent {
