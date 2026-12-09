@@ -54,6 +54,10 @@ export const routes: Routes = [
     path: 'terms', data: { slug: 'terms' },
     loadComponent: () => import('./features/policy-page/policy-page.component').then(m => m.PolicyPageComponent), title: 'Terms & Conditions | The Auth Fit'
   },
+  {
+    path: 'contact',
+    loadComponent: () => import('./features/contact/contact.component').then(m => m.ContactComponent), title: 'Contact Us | The Auth Fit'
+  },
 
   // --- Admin area -----------------------------------------------------------------
   // Not referenced by any <a routerLink> in the public shell (navbar/footer). Only

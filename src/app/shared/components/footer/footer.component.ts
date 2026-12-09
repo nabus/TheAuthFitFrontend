@@ -59,6 +59,7 @@ import { AuthService } from '../../../core/services/auth.service';
                     <li><a routerLink="/returns-policy">Returns &amp; refunds</a></li>
                     <li><a routerLink="/privacy-policy">Privacy</a></li>
                     <li><a routerLink="/terms">Terms &amp; conditions</a></li>
+                    <li><a routerLink="/contact">Contact us</a></li>
                   </ul>
                 </div>
               </div>
@@ -66,7 +67,8 @@ import { AuthService } from '../../../core/services/auth.service';
             <div class="col-lg-2 col-md-6">
               <div class="tp-footer-widget mb-50">
                 <h4 class="tp-footer-widget-title">Stay in touch</h4>
-                <p class="small">Order confirmations are sent to your email and phone via SMS - no spam, just updates.</p>
+                <p class="small mb-1">Order confirmations are sent to your email and phone via SMS - no spam, just updates.</p>
+                <p class="small mb-0">Need help? <a href="mailto:support&#64;theauthfit.com">support&#64;theauthfit.com</a></p>
               </div>
             </div>
           </div>
