@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ContactService } from '../../core/services/contact.service';
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * Public "Contact us" page - open to guests and signed-in shoppers alike. Submits to
  * POST /api/contact, which emails support@theauthfit.com directly (see ContactController.cs);
@@ -28,31 +30,36 @@ import { ContactService } from '../../core/services/contact.service';
         <p class="mb-0">Thanks, {{ lastName() }} - we've received your message and will reply to {{ lastEmail() }} soon.</p>
       </div>
     } @else {
-      <form (ngSubmit)="onSubmit()">
+      <form (ngSubmit)="onSubmit()" novalidate>
         <div class="row">
           <div class="col-md-6 mb-3">
             <label class="form-label">Your name</label>
-            <input class="form-control" [(ngModel)]="name" name="name" required maxlength="100" autocomplete="name" />
+            <input class="form-control" [class.is-invalid]="nameError()" type="text"
+                   [(ngModel)]="name" (ngModelChange)="onFieldChange()" name="name" maxlength="100" autocomplete="name" />
+            @if (nameError()) { <p class="text-danger small mb-0 mt-1">{{ nameError() }}</p> }
           </div>
           <div class="col-md-6 mb-3">
             <label class="form-label">Email</label>
-            <input class="form-control" type="email" [(ngModel)]="email" name="email" required autocomplete="email" />
+            <input class="form-control" [class.is-invalid]="emailError()" type="email"
+                   [(ngModel)]="email" (ngModelChange)="onFieldChange()" name="email" autocomplete="email" />
+            @if (emailError()) { <p class="text-danger small mb-0 mt-1">{{ emailError() }}</p> }
           </div>
         </div>
         <div class="row">
           <div class="col-md-6 mb-3">
             <label class="form-label">Phone <span class="text-muted small">(optional)</span></label>
-            <input class="form-control" [(ngModel)]="phone" name="phone" autocomplete="tel" />
+            <input class="form-control" type="tel" [(ngModel)]="phone" name="phone" autocomplete="tel" />
           </div>
           <div class="col-md-6 mb-3">
             <label class="form-label">Subject <span class="text-muted small">(optional)</span></label>
-            <input class="form-control" [(ngModel)]="subject" name="subject" maxlength="150" placeholder="e.g. Order #TAF1024" />
+            <input class="form-control" type="text" [(ngModel)]="subject" name="subject" maxlength="150" placeholder="e.g. Order #TAF1024" />
           </div>
         </div>
         <div class="mb-3">
           <label class="form-label">Message</label>
-          <textarea class="form-control" [(ngModel)]="message" name="message" rows="6" required maxlength="4000"
+          <textarea class="form-control" [class.is-invalid]="messageError()" [(ngModel)]="message" (ngModelChange)="onFieldChange()" name="message" rows="6" maxlength="4000"
                     placeholder="Tell us what's up..."></textarea>
+          @if (messageError()) { <p class="text-danger small mb-0 mt-1">{{ messageError() }}</p> }
         </div>
 
         <!-- Honeypot: real visitors never see this field; a bot filling every input blind will
@@ -64,7 +71,7 @@ import { ContactService } from '../../core/services/contact.service';
 
         @if (error()) { <p class="text-danger small">{{ error() }}</p> }
 
-        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="!canSubmit() || sending()">
+        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="sending()">
           {{ sending() ? 'Sending...' : 'Send message' }}
         </button>
       </form>
@@ -83,18 +90,48 @@ export class ContactComponent {
   message = '';
   website = ''; // honeypot - never set by a real user
 
+  // Validation messages only appear once a submit has actually been attempted - not while the
+  // shopper is still filling the form out, which would just be noisy/premature.
+  private submitted = signal(false);
+
   sending = signal(false);
   error = signal<string | null>(null);
   sent = signal(false);
   lastName = signal('');
   lastEmail = signal('');
 
-  canSubmit(): boolean {
-    return this.name.trim().length > 0 && this.email.trim().length > 0 && this.message.trim().length > 0;
+  nameError = signal<string | null>(null);
+  emailError = signal<string | null>(null);
+  messageError = signal<string | null>(null);
+
+  /** Re-validates all three required fields and updates the per-field error signals. Returns
+   * whether the form is valid as a whole, so onSubmit can decide whether to actually send it. */
+  private validate(): boolean {
+    const nameErr = this.name.trim() ? null : 'Please enter your name.';
+    const emailVal = this.email.trim();
+    const emailErr = !emailVal ? 'Please enter your email address.'
+      : !EMAIL_RE.test(emailVal) ? 'Please enter a valid email address.'
+      : null;
+    const messageErr = this.message.trim() ? null : 'Please enter a message.';
+
+    this.nameError.set(nameErr);
+    this.emailError.set(emailErr);
+    this.messageError.set(messageErr);
+
+    return !nameErr && !emailErr && !messageErr;
+  }
+
+  /** Re-checks validity as the shopper types, but only once they've already tried to submit -
+   * otherwise every field would show an error message before they've even started typing. */
+  onFieldChange(): void {
+    if (this.submitted()) this.validate();
   }
 
   onSubmit(): void {
-    if (!this.canSubmit() || this.sending()) return;
+    if (this.sending()) return;
+    this.submitted.set(true);
+    if (!this.validate()) return;
+
     this.error.set(null);
     this.sending.set(true);
 

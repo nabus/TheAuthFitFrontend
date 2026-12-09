@@ -1,9 +1,11 @@
 import { Component, HostListener, signal } from '@angular/core';
 
 /**
- * Appears once the page has scrolled down a bit, fixed at the bottom-right - mirroring the
- * back button's position at the top-left, so the two floating controls don't compete for
- * the same corner. Smooth-scrolls back to the top on click.
+ * Appears once the page has scrolled down a bit, fixed at the bottom-left. Was bottom-right
+ * originally, but that's also where the Fitzy chat widget (chat-widget.component.ts) lives, and
+ * the two floating buttons overlapped each other there - moved here instead of nudging either
+ * one up/down, since a chat panel that opens upward needs headroom above its own FAB anyway.
+ * Smooth-scrolls back to the top on click.
  */
 @Component({
   selector: 'tfa-scroll-top-button',
@@ -18,7 +20,7 @@ import { Component, HostListener, signal } from '@angular/core';
   styles: [`
     .tfa-fab-top {
       position: fixed;
-      right: 20px;
+      left: 20px;
       bottom: 24px;
       z-index: 900;
       display: inline-flex;
@@ -40,7 +42,7 @@ import { Component, HostListener, signal } from '@angular/core';
       box-shadow: 0 10px 22px rgba(28, 27, 23, 0.22);
     }
     @media (max-width: 575px) {
-      .tfa-fab-top { right: 14px; bottom: 16px; width: 40px; height: 40px; font-size: 1rem; }
+      .tfa-fab-top { left: 14px; bottom: 16px; width: 40px; height: 40px; font-size: 1rem; }
     }
   `]
 })
