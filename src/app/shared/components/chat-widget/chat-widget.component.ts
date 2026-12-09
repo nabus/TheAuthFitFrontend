@@ -1,8 +1,31 @@
 import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { ChatService, ChatTurn } from '../../../core/services/chat.service';
+
+// Recognizes the plain paths Fitzy's tool outputs embed in replies (see ClaudeChatService.cs:
+// "/product/{slug}" and "/account/orders/{id}") and turns them into real, friendly-labeled links
+// instead of showing the raw path as inert text.
+const PRODUCT_LINK_RE = /\/product\/[a-zA-Z0-9-]+/g;
+const ORDER_LINK_RE = /\/account\/orders\/[0-9a-fA-F-]{8,}/g;
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function linkify(raw: string): string {
+  let escaped = escapeHtml(raw);
+  escaped = escaped.replace(ORDER_LINK_RE, (path) => `<a href="${path}" class="tfa-chat-link" data-tfa-nav="${path}">View order</a>`);
+  escaped = escaped.replace(PRODUCT_LINK_RE, (path) => `<a href="${path}" class="tfa-chat-link" data-tfa-nav="${path}">View product</a>`);
+  return escaped;
+}
 
 const STORAGE_KEY = 'tfa-chat-history';
 const MAX_STORED_TURNS = 20;
@@ -33,15 +56,19 @@ const GREETING: ChatTurn = {
             <div class="fw-semibold">Fitzy</div>
             <div class="small opacity-75">The Auth Fit's shopping assistant</div>
           </div>
-          <button type="button" class="btn btn-sm btn-link text-white p-0" (click)="close()" aria-label="Close chat">
+          <button type="button" class="btn btn-sm btn-link text-dark p-0" (click)="close()" aria-label="Close chat">
             <i class="bi bi-x-lg"></i>
           </button>
         </div>
 
-        <div class="tfa-chat-messages px-3 py-2" #scrollEl>
+        <div class="tfa-chat-messages px-3 py-2" #scrollEl (click)="onMessageClick($event)">
           @for (m of messages(); track $index) {
             <div class="tfa-chat-row" [class.tfa-chat-row-user]="m.role === 'user'">
-              <div class="tfa-chat-bubble" [class.tfa-chat-bubble-user]="m.role === 'user'">{{ m.content }}</div>
+              @if (m.role === 'assistant') {
+                <div class="tfa-chat-bubble" [innerHTML]="linkify(m.content)"></div>
+              } @else {
+                <div class="tfa-chat-bubble tfa-chat-bubble-user">{{ m.content }}</div>
+              }
             </div>
           }
           @if (loading()) {
@@ -87,9 +114,10 @@ const GREETING: ChatTurn = {
        this component ever renders somewhere those custom properties aren't defined. */
     .tfa-chat-root { position: fixed; right: 20px; bottom: 20px; z-index: 1050; }
     .tfa-chat-fab {
-      width: 58px; height: 58px; border-radius: 50%; border: none;
-      background: linear-gradient(135deg, var(--tp-theme-primary, #0989FF), var(--tp-theme-secondary, #821F40));
-      color: #fff; font-size: 1.4rem;
+      width: 58px; height: 58px; border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      background: #fff;
+      color: #1a1a1a; font-size: 1.4rem;
       display: flex; align-items: center; justify-content: center; margin-left: auto;
       transition: transform .15s ease;
     }
@@ -101,8 +129,9 @@ const GREETING: ChatTurn = {
       box-shadow: 0 10px 30px rgba(9, 137, 255, 0.18);
     }
     .tfa-chat-header {
-      background: linear-gradient(135deg, var(--tp-theme-primary, #0989FF), var(--tp-theme-secondary, #821F40));
-      color: #fff;
+      background: #fff;
+      color: #1a1a1a;
+      border-bottom: 1px solid #eee;
     }
     .tfa-chat-messages { flex: 1 1 auto; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; background: #fbfcff; }
     .tfa-chat-row { display: flex; }
@@ -113,6 +142,9 @@ const GREETING: ChatTurn = {
     }
     .tfa-chat-bubble-user { background: var(--tp-theme-primary, #0989FF); color: #fff; }
     .tfa-chat-bubble-error { background: #fdecea; color: #8a1f11; }
+    .tfa-chat-link {
+      color: var(--tp-theme-primary, #0989FF); font-weight: 600; text-decoration: underline;
+    }
     .tfa-chat-typing span {
       display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%;
       background: var(--tp-theme-primary, #0989FF); opacity: 0.4; animation: tfa-chat-blink 1.2s infinite;
@@ -129,6 +161,7 @@ const GREETING: ChatTurn = {
 })
 export class ChatWidgetComponent {
   private chat = inject(ChatService);
+  private router = inject(Router);
   @ViewChild('scrollEl') private scrollEl?: ElementRef<HTMLDivElement>;
 
   open = signal(false);
@@ -171,6 +204,26 @@ export class ChatWidgetComponent {
       this.persist(withReply);
       queueMicrotask(() => this.scrollToBottom());
     });
+  }
+
+  // Renders an assistant reply as safe HTML with any /product/... or /account/orders/...
+  // path turned into a real, labeled link - see linkify() above.
+  linkify(content: string): string {
+    return linkify(content);
+  }
+
+  // The chat bubble is bound via [innerHTML], so the <a> tags rendered by linkify() are real
+  // DOM anchors but navigating through them with a normal href would force a full page reload.
+  // Intercept the click, pull the target path back out of data-tfa-nav, and hand it to the
+  // Angular Router instead so it's a proper in-app navigation (and closes the widget).
+  onMessageClick(event: MouseEvent): void {
+    const target = (event.target as HTMLElement)?.closest('[data-tfa-nav]') as HTMLElement | null;
+    if (!target) return;
+    const path = target.getAttribute('data-tfa-nav');
+    if (!path) return;
+    event.preventDefault();
+    this.close();
+    this.router.navigateByUrl(path);
   }
 
   private scrollToBottom(): void {
