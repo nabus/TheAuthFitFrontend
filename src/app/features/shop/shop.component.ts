@@ -91,7 +91,7 @@ const CATEGORIES = [
           <div class="tfa-size-list">
             @for (s of filterOptions().sizes; track s.id) {
               <button type="button" class="tfa-size-chip" [class.active]="selectedSizeIds.has(s.id)"
-                      (click)="toggleSize(s.id)">{{ s.label }}</button>
+                      (click)="toggleSize(s.id)">{{ s.code }}</button>
             }
           </div>
         </div>
