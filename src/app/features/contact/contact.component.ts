@@ -18,10 +18,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   template: `
   <div class="container py-5" style="max-width: 640px;">
     <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">Contact us</h1>
-    <p class="text-muted mb-4">
+    <p class="text-muted mb-1">
       Questions about an order, sizing, or anything else - send us a message and we'll get back
       to you by email, usually within a day. For order status or returns, our
       <strong>Fitzy</strong> chat (bottom-right) can often answer right away.
+    </p>
+    <p class="text-muted mb-4">
+      Prefer email? Write to us directly at
+      <a href="mailto:support&#64;theauthfit.com">support&#64;theauthfit.com</a>.
     </p>
 
     @if (sent()) {

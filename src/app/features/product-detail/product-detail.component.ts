@@ -253,15 +253,15 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
 
               <div class="tp-product-details-action-wrapper mt-20">
                 <div class="tp-product-details-add-to-cart mb-15 w-100 d-flex gap-2">
-                  <button (click)="buyNow()"
-                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
-                          class="tp-product-details-add-to-cart-btn tfa-buy-now-btn w-100">
-                    {{ buyingNow() ? 'Please wait...' : 'Buy Now' }}
-                  </button>
                   <button (click)="addToCart()"
                           [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
                           class="tp-product-details-add-to-cart-btn w-100">
                     {{ adding() ? 'Adding...' : 'Add To Cart' }}
+                  </button>
+                  <button (click)="buyNow()"
+                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
+                          class="tp-product-details-add-to-cart-btn tfa-buy-now-btn w-100">
+                    {{ buyingNow() ? 'Please wait...' : 'Buy Now' }}
                   </button>
                 </div>
               </div>
@@ -349,16 +349,20 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
   }
   `,
   styles: [`
-    /* Buy Now sits beside Add To Cart (same base theme button) but outlined rather than
-       filled, so the pair reads as "primary action / secondary action" instead of two
-       identical buttons competing for attention. */
+    /* Buy Now sits to the right of Add To Cart, filled dark (same base theme button, which is
+       outlined/light by default) so the pair reads as "secondary action / primary action" -
+       Buy Now is the one most shoppers want, so it gets the stronger, already-dark styling and
+       the rightmost spot. */
     .tfa-buy-now-btn {
-      background-color: transparent !important;
-      color: var(--tfa-ink, #1C1B17) !important;
+      background-color: var(--tfa-ink, #1C1B17) !important;
+      color: #fff !important;
       border: 1px solid var(--tfa-ink, #1C1B17) !important;
     }
     .tfa-buy-now-btn:hover:not(:disabled) {
-      background-color: var(--tfa-ink, #1C1B17) !important;
+      /* A lighter shade of the same dark fill, not a flip to white/transparent - still reads
+         as the same solid button, just a touch softer on hover. */
+      background-color: #3a392f !important;
+      border-color: #3a392f !important;
       color: #fff !important;
     }
     /* Greyed-out + strikethrough reads as "pick me to see why not", not "broken button" -

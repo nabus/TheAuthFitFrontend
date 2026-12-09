@@ -142,7 +142,11 @@ const GREETING: ChatTurn = {
     }
     .tfa-chat-bubble-user { background: var(--tp-theme-primary, #0989FF); color: #fff; }
     .tfa-chat-bubble-error { background: #fdecea; color: #8a1f11; }
-    .tfa-chat-link {
+    /* ::ng-deep (not a plain scoped rule) because these <a> tags come from [innerHTML] - Angular
+       never runs its template compiler over injected HTML, so it never gets the scoping
+       attribute a normal component style relies on to match. Without ::ng-deep this rule
+       silently never applies and the link renders as plain unstyled text. */
+    ::ng-deep .tfa-chat-link {
       color: var(--tp-theme-primary, #0989FF); font-weight: 600; text-decoration: underline;
     }
     .tfa-chat-typing span {
