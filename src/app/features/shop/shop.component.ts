@@ -85,6 +85,18 @@ const CATEGORIES = [
         </div>
       }
 
+      @if (filterOptions().sizes.length > 0) {
+        <div class="tfa-filter-group">
+          <h2 class="tfa-filter-title">Size</h2>
+          <div class="tfa-size-list">
+            @for (s of filterOptions().sizes; track s.id) {
+              <button type="button" class="tfa-size-chip" [class.active]="selectedSizeIds.has(s.id)"
+                      (click)="toggleSize(s.id)">{{ s.label }}</button>
+            }
+          </div>
+        </div>
+      }
+
       <div class="tfa-filter-group">
         <h2 class="tfa-filter-title">Availability</h2>
         <label class="tfa-filter-check">
@@ -239,6 +251,24 @@ const CATEGORIES = [
       border: 1px solid var(--tfa-line, #D9D3C5);
     }
 
+    .tfa-size-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .tfa-size-chip {
+      min-width: 38px;
+      padding: 0.35rem 0.6rem;
+      font-size: 0.82rem;
+      color: #6b6a63;
+      background: transparent;
+      border: 1px solid var(--tfa-line, #D9D3C5);
+      cursor: pointer;
+      transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+    }
+    .tfa-size-chip:hover { border-color: var(--tfa-ink, #1C1B17); color: var(--tfa-ink, #1C1B17); }
+    .tfa-size-chip.active {
+      background: var(--tfa-ink, #1C1B17);
+      border-color: var(--tfa-ink, #1C1B17);
+      color: #fff;
+    }
+
     .tfa-filters-trigger { display: none; margin-bottom: 0.5rem; }
     .tfa-filters-btn {
       display: inline-flex;
@@ -320,11 +350,12 @@ export class ShopComponent implements OnInit, OnDestroy {
   // Price bounds + the colors actually available for the current category/search (see
   // ProductService.filterOptions) - minPrice/maxPrice default to 0/0 so the Price filter
   // group simply doesn't render until the real bounds load (0 > 0 is false).
-  filterOptions = signal<ProductFilterOptions>({ minPrice: 0, maxPrice: 0, colors: [] });
+  filterOptions = signal<ProductFilterOptions>({ minPrice: 0, maxPrice: 0, colors: [], sizes: [] });
   filterOptionsLoaded = false;
   priceMinInput = 0;
   priceMaxInput = 0;
   selectedColorIds = new Set<number>();
+  selectedSizeIds = new Set<number>();
   private priceDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Price range restored from the URL on first load (e.g. the router re-creating this
@@ -366,6 +397,13 @@ export class ShopComponent implements OnInit, OnDestroy {
         ? colorsParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
         : [];
       this.selectedColorIds = new Set(urlColorIds);
+
+      // Sizes: same restore-from-URL pattern as colors above.
+      const sizesParam = params.get('sizes');
+      const urlSizeIds = sizesParam
+        ? sizesParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
+        : [];
+      this.selectedSizeIds = new Set(urlSizeIds);
 
       if (isFirstLoad) {
         const minParam = params.get('minPrice');
@@ -453,6 +491,13 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.syncFiltersToUrl();
   }
 
+  toggleSize(sizeId: number): void {
+    if (this.selectedSizeIds.has(sizeId)) this.selectedSizeIds.delete(sizeId);
+    else this.selectedSizeIds.add(sizeId);
+    this.fetch();
+    this.syncFiltersToUrl();
+  }
+
   onInStockChange(): void {
     this.fetch();
     this.syncFiltersToUrl();
@@ -469,6 +514,7 @@ export class ShopComponent implements OnInit, OnDestroy {
         minPrice: this.filterOptionsLoaded ? this.priceMinInput : null,
         maxPrice: this.filterOptionsLoaded ? this.priceMaxInput : null,
         colors: this.selectedColorIds.size > 0 ? Array.from(this.selectedColorIds).join(',') : null,
+        sizes: this.selectedSizeIds.size > 0 ? Array.from(this.selectedSizeIds).join(',') : null,
         inStock: this.inStockOnly ? '1' : null
       },
       queryParamsHandling: 'merge',
@@ -481,13 +527,14 @@ export class ShopComponent implements OnInit, OnDestroy {
   /// mobile Filters button. Category itself isn't counted here: it's page context (already shown
   /// in the breadcrumb/title), not a filter chip to clear.
   hasActiveFilters(): boolean {
-    if (this.selectedColorIds.size > 0 || this.inStockOnly) return true;
+    if (this.selectedColorIds.size > 0 || this.selectedSizeIds.size > 0 || this.inStockOnly) return true;
     const opts = this.filterOptions();
     return this.filterOptionsLoaded && (this.priceMinInput > opts.minPrice || this.priceMaxInput < opts.maxPrice);
   }
 
   clearFilters(): void {
     this.selectedColorIds.clear();
+    this.selectedSizeIds.clear();
     this.inStockOnly = false;
     const opts = this.filterOptions();
     this.priceMinInput = opts.minPrice;
@@ -504,6 +551,7 @@ export class ShopComponent implements OnInit, OnDestroy {
       params.maxPrice = this.priceMaxInput;
     }
     if (this.selectedColorIds.size > 0) params.colorIds = Array.from(this.selectedColorIds);
+    if (this.selectedSizeIds.size > 0) params.sizeIds = Array.from(this.selectedSizeIds);
 
     this.productService.list(params).subscribe({
       next: (items) => {

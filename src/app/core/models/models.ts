@@ -118,6 +118,7 @@ export interface ProductFilterOptions {
   minPrice: number;
   maxPrice: number;
   colors: LookupValue[];
+  sizes: LookupValue[];
 }
 
 export interface SearchMatch {
