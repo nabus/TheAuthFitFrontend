@@ -5,6 +5,7 @@ import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { FooterComponent } from './shared/components/footer/footer.component';
 import { BackButtonComponent } from './shared/components/back-button/back-button.component';
 import { ScrollTopButtonComponent } from './shared/components/scroll-top-button/scroll-top-button.component';
+import { ChatWidgetComponent } from './shared/components/chat-widget/chat-widget.component';
 import { ReferralService } from './core/services/referral.service';
 import { AuthService } from './core/services/auth.service';
 import { WishlistService } from './core/services/wishlist.service';
@@ -12,7 +13,7 @@ import { WishlistService } from './core/services/wishlist.service';
 @Component({
   selector: 'tfa-root',
   standalone: true,
-  imports: [RouterOutlet, NavbarComponent, FooterComponent, BackButtonComponent, ScrollTopButtonComponent],
+  imports: [RouterOutlet, NavbarComponent, FooterComponent, BackButtonComponent, ScrollTopButtonComponent, ChatWidgetComponent],
   template: `
     @if (!isAdminRoute()) {
       <tfa-navbar></tfa-navbar>
@@ -22,6 +23,7 @@ import { WishlistService } from './core/services/wishlist.service';
       <tfa-footer></tfa-footer>
       <tfa-back-button></tfa-back-button>
       <tfa-scroll-top-button></tfa-scroll-top-button>
+      <tfa-chat-widget></tfa-chat-widget>
     }
   `
 })
