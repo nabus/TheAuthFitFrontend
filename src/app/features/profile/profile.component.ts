@@ -60,7 +60,7 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
 
             @if (error()) { <p class="text-danger small">{{ error() }}</p> }
 
-            <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving()">
+            <button type="submit" class="tp-btn tp-btn-2 py-2 px-5" [disabled]="saving()">
               {{ saving() ? 'Saving...' : 'Save changes' }}
             </button>
           </form>
@@ -95,7 +95,7 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
 
               @if (passwordError()) { <p class="text-danger small">{{ passwordError() }}</p> }
 
-              <button type="submit" class="tp-btn tp-btn-2 py-3 px-4 w-100" [disabled]="passwordSaving()">
+              <button type="submit" class="tp-btn tp-btn-2 py-2 px-4 w-100" [disabled]="passwordSaving()">
                 {{ passwordSaving() ? 'Saving...' : (hasPassword() ? 'Change password' : 'Set password') }}
               </button>
             </form>
