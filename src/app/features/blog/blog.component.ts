@@ -14,11 +14,11 @@ import { BlogPostListItem } from '../../core/models/models';
   <div class="container py-5">
     <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">Journal</h1>
 
-    <ul class="nav nav-tabs mb-4">
-      <li class="nav-item"><a class="nav-link" [class.active]="category() === undefined" (click)="setCategory(undefined)" style="cursor:pointer">All</a></li>
-      <li class="nav-item"><a class="nav-link" [class.active]="category() === 'BLOG'" (click)="setCategory('BLOG')" style="cursor:pointer">Blog</a></li>
-      <li class="nav-item"><a class="nav-link" [class.active]="category() === 'LOOKBOOK'" (click)="setCategory('LOOKBOOK')" style="cursor:pointer">Lookbook</a></li>
-    </ul>
+    <div class="tfa-journal-tabs mb-5">
+      <button type="button" class="tfa-journal-tab" [class.active]="category() === undefined" (click)="setCategory(undefined)">All</button>
+      <button type="button" class="tfa-journal-tab" [class.active]="category() === 'BLOG'" (click)="setCategory('BLOG')">Blog</button>
+      <button type="button" class="tfa-journal-tab" [class.active]="category() === 'LOOKBOOK'" (click)="setCategory('LOOKBOOK')">Lookbook</button>
+    </div>
 
     <div class="row g-4">
       @for (post of posts(); track post.id) {
@@ -45,7 +45,45 @@ import { BlogPostListItem } from '../../core/models/models';
       </div>
     }
   </div>
-  `
+  `,
+  styles: [`
+    /* Replaces Bootstrap's default nav-tabs (blue links, boxy border) with underline-style
+       tabs in the site's own palette - a row of plain buttons rather than an <a>/<li> nav,
+       since these aren't links to different pages, just a client-side filter toggle. */
+    .tfa-journal-tabs {
+      display: flex;
+      gap: 2rem;
+      border-bottom: 1px solid var(--tfa-line, #D9D3C5);
+    }
+    .tfa-journal-tab {
+      appearance: none;
+      background: none;
+      border: none;
+      padding: 0 0 0.85rem;
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: #8a8980;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+    .tfa-journal-tab:hover { color: var(--tfa-ink, #1C1B17); }
+    .tfa-journal-tab.active { color: var(--tfa-ink, #1C1B17); }
+    /* The active indicator - a 2px moss bar that sits on the shared border, not a separate
+       box per tab, so switching tabs reads as the bar sliding rather than tabs popping in. */
+    .tfa-journal-tab::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--tfa-moss, #4A5A3F);
+      transform: scaleX(0);
+      transition: transform 0.2s ease;
+    }
+    .tfa-journal-tab.active::after { transform: scaleX(1); }
+  `]
 })
 export class BlogComponent implements OnInit {
   private blog = inject(BlogService);
