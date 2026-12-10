@@ -155,7 +155,7 @@ const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
               @if (c.recipientEmail) { <div class="text-truncate">To: {{ c.recipientName || c.recipientEmail }}</div> }
             </div>
             @if (c.message) {
-              <p class="small fst-italic mt-2 mb-0" style="color:#fff; opacity:.85;">&ldquo;{{ c.message }}&rdquo;</p>
+              <p class="small fst-italic mt-2 mb-0" style="color:#fff; opacity:.65;">&ldquo;{{ c.message }}&rdquo;</p>
             }
           </div>
         }
