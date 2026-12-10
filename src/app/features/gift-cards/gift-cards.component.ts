@@ -370,20 +370,129 @@ export class GiftCardsComponent implements OnInit {
   }
 
   // --- Share (same pattern as ProductDetailComponent.toggleShareMenu/shareVia/copyShareLink,
-  // just keyed per-card instead of a single page-level menu, and always text+link since there's
-  // no product photo to attach) ---
+  // just keyed per-card instead of a single page-level menu. There's no product photo to reuse
+  // here, so buildCardImageBlob renders the card's own look - gradient, amount, code box - onto
+  // an offscreen canvas and that PNG is attached the same way the product page attaches its
+  // photo, via navigator.canShare({files}). Desktop's fallback menu (Email/Facebook/X/Copy Link)
+  // stays text+link only, same as before, since none of those share targets accept a file this
+  // way.) ---
 
   async toggleShareMenu(c: MyGiftCardListItem, event: Event): Promise<void> {
     event.preventDefault();
     event.stopPropagation();
 
     if (navigator.share) {
-      navigator.share(this.buildShareData(c)).catch(() => {
+      const shareData = this.buildShareData(c);
+
+      if (navigator.canShare) {
+        try {
+          const blob = await this.buildCardImageBlob(c);
+          if (blob) {
+            const file = new File([blob], 'the-auth-fit-gift-card.png', { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ ...shareData, files: [file] }).catch(() => {});
+              return;
+            }
+          }
+        } catch {
+          // Canvas rendering failed for some reason - fall through to a plain text+link share.
+        }
+      }
+
+      navigator.share(shareData).catch(() => {
         // User backed out of the native share sheet, or the browser blocked it - nothing to do.
       });
       return;
     }
     this.shareMenuOpenId.update((openId) => (openId === c.id ? null : c.id));
+  }
+
+  /** Redraws the card's own look (same gradient/amount/code-box/balance layout as the on-page
+   * tile) onto an offscreen canvas at 2x for a crisp share image, rather than screenshotting the
+   * live DOM - avoids pulling in a DOM-to-image library just for this, and sidesteps the font/
+   * box-shadow rendering quirks those libraries have with gradients and backdrop blur. */
+  private async buildCardImageBlob(c: MyGiftCardListItem): Promise<Blob | null> {
+    const width = 640, height = 380, scale = 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.scale(scale, scale);
+
+    const radius = 22;
+    this.roundedRectPath(ctx, 0, 0, width, height, radius);
+    const gradient = ctx.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, '#1b1b2f');
+    gradient.addColorStop(0.55, '#3a2d52');
+    gradient.addColorStop(1, '#5a3a66');
+    ctx.fillStyle = gradient;
+    ctx.fill();
+
+    const marginX = 40;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.font = '600 13px Arial, sans-serif';
+    ctx.fillText('T H E   A U T H   F I T   ·   G I F T   C A R D', marginX, 56);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 50px Arial, sans-serif';
+    ctx.fillText(`₹${Math.round(c.initialValue).toLocaleString('en-IN')}`, marginX, 118);
+
+    // Status badge
+    ctx.font = '600 12px Arial, sans-serif';
+    const badgeText = c.status;
+    const badgeWidth = ctx.measureText(badgeText).width + 24;
+    this.roundedRectPath(ctx, marginX, 134, badgeWidth, 26, 13);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(badgeText, marginX + 12, 151);
+
+    // Dashed code box
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.5;
+    this.roundedRectPath(ctx, marginX, 184, width - marginX * 2, 54, 10);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(c.code, width / 2, 184 + 54 / 2 + 8);
+    ctx.textAlign = 'left';
+
+    // Balance / recipient lines
+    ctx.font = '15px Arial, sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    let y = 276;
+    ctx.fillText(`Balance: ₹${c.balance.toFixed(2)}`, marginX, y);
+    if (c.recipientName || c.recipientEmail) {
+      y += 26;
+      ctx.fillText(`To: ${c.recipientName || c.recipientEmail}`, marginX, y);
+    }
+    if (c.expiresAt) {
+      y += 26;
+      const expiryText = new Date(c.expiresAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+      ctx.fillText(`Valid until ${expiryText}`, marginX, y);
+    }
+
+    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+  }
+
+  private roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
   }
 
   @HostListener('document:click')
