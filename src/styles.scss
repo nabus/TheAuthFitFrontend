@@ -201,3 +201,26 @@ h1, h2, h3, h4, h5, h6,
     transition: none;
   }
 }
+
+/* ============================================================
+   Consistent form-field sizing, site-wide.
+   The theme's own main.css gives a bigger size (56px tall, 26px side padding) to inputs
+   that carry a specific type="..." attribute (input[type=email], input[type=password], etc.)
+   but NOT to a plain <input class="form-control"> with no type attribute at all (e.g. a
+   name field) - that one silently falls back to Bootstrap's own smaller default instead.
+   Two fields sitting side by side can therefore end up two different heights for no reason
+   a page author would notice - it depends only on whether a type="..." happened to be typed
+   on that one input, not on any class or layout difference. This single rule is the one
+   source of truth for every plain .form-control/.form-select on the site (the theme's own
+   purpose-built widgets - header search, footer subscribe, the themed login/contact/postbox
+   layouts - keep their own distinct sizing via their own wrapper classes, e.g.
+   .tp-header-search-box input, .tp-login-input input, and are unaffected by this rule since
+   they don't use the plain Bootstrap classes below).
+   ============================================================ */
+.form-control,
+.form-select {
+  height: 48px !important;
+  padding-top: 0.6rem !important;
+  padding-bottom: 0.6rem !important;
+  font-size: 0.95rem !important;
+}
