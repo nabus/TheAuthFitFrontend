@@ -76,7 +76,7 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
                 @if (subscribeMessage()) {
                   <p class="small" [class.text-success]="!subscribeError()" [class.text-danger]="subscribeError()">{{ subscribeMessage() }}</p>
                 } @else {
-                  <form class="d-flex gap-2 mb-2" (ngSubmit)="subscribe()">
+                  <form class="tfa-newsletter-form d-flex gap-2 mb-2" (ngSubmit)="subscribe()">
                     <input type="email" class="form-control form-control-sm" placeholder="Email address" required
                            [(ngModel)]="subscribeEmail" name="subscribeEmail" />
                     <button type="submit" class="btn btn-sm btn-dark text-nowrap" [disabled]="subscribing()">
@@ -103,7 +103,23 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
       </div>
     </div>
   </footer>
-  `
+  `,
+  styles: [`
+    /* Bootstrap's form-control-sm/btn-sm classes alone don't shrink this - the theme's own
+       global .form-control/.btn CSS (sized for the larger checkout/account fields elsewhere
+       on the site) wins on specificity, so this stayed as tall as a full-size field despite
+       the "-sm" classes. !important here is deliberate, to guarantee this one footer form
+       stays compact regardless of what the theme's own stylesheet does elsewhere. */
+    .tfa-newsletter-form input,
+    .tfa-newsletter-form button {
+      height: 36px !important;
+      min-height: 36px !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      font-size: 0.85rem !important;
+      line-height: 1 !important;
+    }
+  `]
 })
 export class FooterComponent {
     auth = inject(AuthService);
