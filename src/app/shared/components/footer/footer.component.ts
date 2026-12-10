@@ -95,6 +95,7 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
           <div class="tp-footer-bottom-wrapper">
             <div class="row align-items-center">
               <div class="col-12 text-center">
+                <p class="tfa-origin-badge mb-2">🇮🇳 Proudly Made in India</p>
                 <p class="tp-footer-copyright mb-0">&copy; {{ year }} The Auth Fit (TFA). All rights reserved.</p>
               </div>
             </div>
@@ -118,6 +119,16 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
       padding-bottom: 0 !important;
       font-size: 0.85rem !important;
       line-height: 1 !important;
+    }
+    /* Small origin badge above the copyright line, not a full-width banner like a top-of-page
+       announcement bar would be - this sits inside the existing footer-bottom row instead of
+       adding a new full-bleed strip, so it reads as a footer credential rather than a promo. */
+    .tfa-origin-badge {
+      color: var(--tfa-moss, #4A5A3F);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
     }
   `]
 })
