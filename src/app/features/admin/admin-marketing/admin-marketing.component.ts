@@ -181,7 +181,9 @@ export class AdminMarketingComponent implements OnInit {
   }
 
   loadSubscribers(): void {
-    const params = this.search().trim() ? { search: this.search().trim() } : {};
+    const params: Record<string, string> = {};
+    const term = this.search().trim();
+    if (term) params['search'] = term;
     this.http.get<{ items: AdminNewsletterSubscriber[]; totalCount: number; subscribedCount: number }>(
       `${environment.apiBaseUrl}/admin/marketing/subscribers`, { params }
     ).subscribe((r) => {

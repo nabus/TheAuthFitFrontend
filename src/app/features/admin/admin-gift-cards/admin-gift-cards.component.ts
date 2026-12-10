@@ -188,7 +188,9 @@ export class AdminGiftCardsComponent implements OnInit {
   }
 
   load(): void {
-    const params = this.searchTerm().trim() ? { search: this.searchTerm().trim() } : {};
+    const params: Record<string, string> = {};
+    const term = this.searchTerm().trim();
+    if (term) params['search'] = term;
     this.http.get<AdminGiftCardListItem[]>(`${environment.apiBaseUrl}/admin/giftcards`, { params })
       .subscribe((r) => this.cards.set(r));
   }
