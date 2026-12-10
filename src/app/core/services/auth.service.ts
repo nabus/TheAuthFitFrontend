@@ -12,6 +12,9 @@ export interface AuthResult { token: string; expiresAt: string; user: Authentica
  * Phone-first OTP auth: send-otp (SMS via MSG91/DLT) -> verify-otp -> login. Used by both the
  * Login page (phone only, existing accounts) and Signup page (phone + name + optional
  * email, new accounts) - both call the same three endpoints below.
+ *
+ * A shopper who has set a password from My profile (ProfileService.setPassword) can instead
+ * sign in with loginWithPassword() - no OTP round trip, just phone + password.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -35,6 +38,15 @@ export class AuthService {
   login(phone: string, verificationToken: string, email?: string, fullName?: string): Observable<AuthResult> {
     return this.http.post<AuthResult>(
       `${environment.apiBaseUrl}/auth/login`, { phone, verificationToken, email, fullName }
+    ).pipe(tap((res) => this.storeSession(res)));
+  }
+
+  /** Password sign-in for an account that has one set. 401 if the phone+password don't match
+   * (including an account that has never set a password at all - its PasswordHash is null, so
+   * every password "fails" on the backend by design, not just a wrong guess). */
+  loginWithPassword(phone: string, password: string): Observable<AuthResult> {
+    return this.http.post<AuthResult>(
+      `${environment.apiBaseUrl}/auth/login-password`, { phone, password }
     ).pipe(tap((res) => this.storeSession(res)));
   }
 

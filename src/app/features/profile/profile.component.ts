@@ -6,11 +6,14 @@ import { ToastrService } from 'ngx-toastr';
 import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 
-interface Profile { id: string; phone: string; fullName?: string; email?: string; gender?: string; }
+interface Profile { id: string; phone: string; fullName?: string; email?: string; gender?: string; hasPassword: boolean; }
 
 /** My profile: edit name, email and the optional gender. Phone is shown but can't be changed
  * here. Saved delivery addresses live on their own page (My addresses, under Account) rather
- * than here - this is personal details only. */
+ * than here - this is personal details only.
+ *
+ * Also lets a shopper set (or change) the password used by the login page's "Sign in with
+ * password" option, as an alternative to OTP - see AuthService.loginWithPassword. */
 @Component({
   selector: 'tfa-profile',
   standalone: true,
@@ -59,6 +62,40 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
           {{ saving() ? 'Saving...' : 'Save changes' }}
         </button>
       </form>
+
+      <hr class="my-5" />
+
+      <h2 class="fs-4 mb-1" style="font-family: var(--tp-ff-heading);">Password</h2>
+      @if (hasPassword()) {
+        <p class="text-muted mb-4">Change the password you use to sign in, as an alternative to a one-time code.</p>
+      } @else {
+        <p class="text-muted mb-4">Set a password so you can sign in without waiting for an SMS code next time.</p>
+      }
+      <form (ngSubmit)="savePassword()">
+        @if (hasPassword()) {
+          <div class="mb-3">
+            <label class="form-label">Current password</label>
+            <input class="form-control" type="password" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" />
+          </div>
+        }
+        <div class="mb-3">
+          <label class="form-label">New password</label>
+          <input class="form-control" [class.is-invalid]="newPasswordError()" type="password" [ngModel]="newPassword" (ngModelChange)="onNewPasswordChange($event)" name="newPassword" autocomplete="new-password" />
+          @if (newPasswordError()) { <div class="invalid-feedback d-block">{{ newPasswordError() }}</div> }
+          <div class="form-text">At least 8 characters.</div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label">Confirm new password</label>
+          <input class="form-control" [class.is-invalid]="confirmPasswordError()" type="password" [ngModel]="confirmPassword" (ngModelChange)="onConfirmPasswordChange($event)" name="confirmPassword" autocomplete="new-password" />
+          @if (confirmPasswordError()) { <div class="invalid-feedback d-block">{{ confirmPasswordError() }}</div> }
+        </div>
+
+        @if (passwordError()) { <p class="text-danger small">{{ passwordError() }}</p> }
+
+        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="passwordSaving()">
+          {{ passwordSaving() ? 'Saving...' : (hasPassword() ? 'Change password' : 'Set password') }}
+        </button>
+      </form>
     }
   </div>
   `
@@ -79,6 +116,15 @@ export class ProfileComponent implements OnInit {
   email = '';
   gender = '';
 
+  hasPassword = signal(false);
+  passwordSaving = signal(false);
+  passwordError = signal('');
+  newPasswordError = signal('');
+  confirmPasswordError = signal('');
+  currentPassword = '';
+  newPassword = '';
+  confirmPassword = '';
+
   ngOnInit(): void {
     this.http.get<Profile>(`${environment.apiBaseUrl}/account/profile`).subscribe({
       next: (p) => {
@@ -86,6 +132,7 @@ export class ProfileComponent implements OnInit {
         this.fullName = p.fullName ?? '';
         this.email = p.email ?? '';
         this.gender = p.gender ?? '';
+        this.hasPassword.set(p.hasPassword);
         this.loading.set(false);
       },
       error: () => { this.loading.set(false); this.error.set('Could not load your profile.'); }
@@ -140,6 +187,65 @@ export class ProfileComponent implements OnInit {
       error: (err) => {
         this.saving.set(false);
         this.error.set(err?.error?.message ?? 'Could not save your profile. Please try again.');
+      }
+    });
+  }
+
+  /** Re-run on every keystroke, same reasoning as validateName/validateEmail above. Confirm is
+   * re-checked on either field changing, since fixing the first password should also clear a
+   * "don't match" error on the second if they now do match. */
+  private validateNewPassword(): void {
+    this.newPasswordError.set(this.newPassword.length > 0 && this.newPassword.length < 8 ? 'At least 8 characters.' : '');
+  }
+
+  private validateConfirmPassword(): void {
+    this.confirmPasswordError.set(
+      this.confirmPassword.length > 0 && this.confirmPassword !== this.newPassword ? 'Passwords do not match.' : ''
+    );
+  }
+
+  onNewPasswordChange(value: string): void {
+    this.newPassword = value;
+    this.validateNewPassword();
+    this.validateConfirmPassword();
+  }
+
+  onConfirmPasswordChange(value: string): void {
+    this.confirmPassword = value;
+    this.validateConfirmPassword();
+  }
+
+  savePassword(): void {
+    this.passwordError.set('');
+    this.validateNewPassword();
+    this.validateConfirmPassword();
+
+    if (this.newPassword.length < 8) { this.newPasswordError.set('At least 8 characters.'); }
+    if (this.confirmPassword !== this.newPassword) { this.confirmPasswordError.set('Passwords do not match.'); }
+    if (this.newPasswordError() || this.confirmPasswordError()) return;
+
+    if (this.hasPassword() && !this.currentPassword) {
+      this.passwordError.set('Enter your current password.');
+      return;
+    }
+
+    const hadPasswordAlready = this.hasPassword();
+    this.passwordSaving.set(true);
+    this.http.put<Profile>(`${environment.apiBaseUrl}/account/profile/password`, {
+      currentPassword: hadPasswordAlready ? this.currentPassword : undefined,
+      newPassword: this.newPassword
+    }).subscribe({
+      next: (p) => {
+        this.passwordSaving.set(false);
+        this.hasPassword.set(p.hasPassword);
+        this.currentPassword = '';
+        this.newPassword = '';
+        this.confirmPassword = '';
+        this.toastr.success(hadPasswordAlready ? 'Password changed.' : 'Password set.');
+      },
+      error: (err) => {
+        this.passwordSaving.set(false);
+        this.passwordError.set(err?.error?.message ?? 'Could not save your password. Please try again.');
       }
     });
   }
