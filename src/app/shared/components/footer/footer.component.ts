@@ -95,7 +95,15 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
           <div class="tp-footer-bottom-wrapper">
             <div class="row align-items-center">
               <div class="col-12 text-center">
-                <p class="tfa-origin-badge mb-2">🇮🇳 Proudly Made in India</p>
+                <p class="tfa-origin-badge mb-2">
+                  <svg class="tfa-origin-flag" width="18" height="12" viewBox="0 0 18 12" aria-hidden="true">
+                    <rect width="18" height="4" fill="#FF9933" />
+                    <rect width="18" height="4" y="4" fill="#FFFFFF" />
+                    <rect width="18" height="4" y="8" fill="#138808" />
+                    <circle cx="9" cy="6" r="1.4" fill="none" stroke="#000080" stroke-width="0.3" />
+                  </svg>
+                  Proudly Made in India
+                </p>
                 <p class="tp-footer-copyright mb-0">&copy; {{ year }} The Auth Fit (TFA). All rights reserved.</p>
               </div>
             </div>
@@ -123,6 +131,15 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
     /* Small origin badge above the copyright line, not a full-width banner like a top-of-page
        announcement bar would be - this sits inside the existing footer-bottom row instead of
        adding a new full-bleed strip, so it reads as a footer credential rather than a promo. */
+    /* A real SVG flag instead of the 🇮🇳 emoji - the emoji's two-letter Unicode fallback
+       ("IN") is what actually renders on Windows (and some other platforms/fonts that don't
+       ship flag glyphs), which this uppercase badge was turning into a stray "IN" before the
+       rest of the text - an SVG renders identically everywhere. */
+    .tfa-origin-flag {
+      vertical-align: -1px;
+      margin-right: 6px;
+      border-radius: 1px;
+    }
     .tfa-origin-badge {
       color: var(--tfa-moss, #4A5A3F);
       font-size: 0.78rem;

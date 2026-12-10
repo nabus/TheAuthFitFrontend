@@ -19,86 +19,103 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-  <div class="container py-5" style="max-width: 560px;">
+  <div class="container py-5" style="max-width: 920px;">
     <h1 class="fs-2 mb-1" style="font-family: var(--tp-ff-heading);">My profile</h1>
     <p class="text-muted mb-4">Keep your details up to date - your name appears on orders and deliveries.</p>
 
     @if (loading()) {
       <p class="text-muted">Loading...</p>
     } @else {
-      <form (ngSubmit)="save()">
-        <div class="mb-3">
-          <label class="form-label">Phone number</label>
-          <input class="form-control" [value]="phone" disabled />
-          <div class="form-text">This is your sign-in number, so it can't be changed here.</div>
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <form (ngSubmit)="save()">
+            <div class="mb-3">
+              <label class="form-label">Phone number</label>
+              <input class="form-control" [value]="phone" disabled />
+              <div class="form-text">This is your sign-in number, so it can't be changed here.</div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Full name <span class="text-danger">*</span></label>
+              <input class="form-control" [class.is-invalid]="nameError()" [ngModel]="fullName" (ngModelChange)="onFullNameChange($event)" name="fullName" maxlength="200" autocomplete="name" />
+              @if (nameError()) { <div class="invalid-feedback d-block">{{ nameError() }}</div> }
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
+              <input class="form-control" [class.is-invalid]="emailError()" type="email" [ngModel]="email" (ngModelChange)="onEmailChange($event)" name="email" maxlength="200" autocomplete="email" />
+              @if (emailError()) { <div class="invalid-feedback d-block">{{ emailError() }}</div> }
+              <div class="form-text">Adding your email gets you invoices and order updates in your inbox too.</div>
+            </div>
+
+            <div class="mb-4">
+              <label class="form-label">Gender <span class="text-muted small">(optional)</span></label>
+              <select class="form-select" [(ngModel)]="gender" name="gender">
+                <option value="">Prefer not to say</option>
+                <option value="MALE">Male</option>
+                <option value="FEMALE">Female</option>
+                <option value="OTHER">Other</option>
+              </select>
+            </div>
+
+            @if (error()) { <p class="text-danger small">{{ error() }}</p> }
+
+            <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving()">
+              {{ saving() ? 'Saving...' : 'Save changes' }}
+            </button>
+          </form>
         </div>
 
-        <div class="mb-3">
-          <label class="form-label">Full name <span class="text-danger">*</span></label>
-          <input class="form-control" [class.is-invalid]="nameError()" [ngModel]="fullName" (ngModelChange)="onFullNameChange($event)" name="fullName" maxlength="200" autocomplete="name" />
-          @if (nameError()) { <div class="invalid-feedback d-block">{{ nameError() }}</div> }
-        </div>
+        <div class="col-lg-5">
+          <div class="tfa-password-panel">
+            <h2 class="fs-5 mb-1" style="font-family: var(--tp-ff-heading);">Password</h2>
+            @if (hasPassword()) {
+              <p class="text-muted small mb-3">Change the password you use to sign in, as an alternative to a one-time code.</p>
+            } @else {
+              <p class="text-muted small mb-3">Set a password so you can sign in without waiting for an SMS code next time.</p>
+            }
+            <form (ngSubmit)="savePassword()">
+              @if (hasPassword()) {
+                <div class="mb-3">
+                  <label class="form-label">Current password</label>
+                  <input class="form-control" type="password" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" />
+                </div>
+              }
+              <div class="mb-3">
+                <label class="form-label">New password</label>
+                <input class="form-control" [class.is-invalid]="newPasswordError()" type="password" [ngModel]="newPassword" (ngModelChange)="onNewPasswordChange($event)" name="newPassword" autocomplete="new-password" />
+                @if (newPasswordError()) { <div class="invalid-feedback d-block">{{ newPasswordError() }}</div> }
+                <div class="form-text">At least 8 characters.</div>
+              </div>
+              <div class="mb-4">
+                <label class="form-label">Confirm new password</label>
+                <input class="form-control" [class.is-invalid]="confirmPasswordError()" type="password" [ngModel]="confirmPassword" (ngModelChange)="onConfirmPasswordChange($event)" name="confirmPassword" autocomplete="new-password" />
+                @if (confirmPasswordError()) { <div class="invalid-feedback d-block">{{ confirmPasswordError() }}</div> }
+              </div>
 
-        <div class="mb-3">
-          <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
-          <input class="form-control" [class.is-invalid]="emailError()" type="email" [ngModel]="email" (ngModelChange)="onEmailChange($event)" name="email" maxlength="200" autocomplete="email" />
-          @if (emailError()) { <div class="invalid-feedback d-block">{{ emailError() }}</div> }
-          <div class="form-text">Adding your email gets you invoices and order updates in your inbox too.</div>
-        </div>
+              @if (passwordError()) { <p class="text-danger small">{{ passwordError() }}</p> }
 
-        <div class="mb-4">
-          <label class="form-label">Gender <span class="text-muted small">(optional)</span></label>
-          <select class="form-select" [(ngModel)]="gender" name="gender">
-            <option value="">Prefer not to say</option>
-            <option value="MALE">Male</option>
-            <option value="FEMALE">Female</option>
-            <option value="OTHER">Other</option>
-          </select>
-        </div>
-
-        @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-
-        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="saving()">
-          {{ saving() ? 'Saving...' : 'Save changes' }}
-        </button>
-      </form>
-
-      <hr class="my-5" />
-
-      <h2 class="fs-4 mb-1" style="font-family: var(--tp-ff-heading);">Password</h2>
-      @if (hasPassword()) {
-        <p class="text-muted mb-4">Change the password you use to sign in, as an alternative to a one-time code.</p>
-      } @else {
-        <p class="text-muted mb-4">Set a password so you can sign in without waiting for an SMS code next time.</p>
-      }
-      <form (ngSubmit)="savePassword()">
-        @if (hasPassword()) {
-          <div class="mb-3">
-            <label class="form-label">Current password</label>
-            <input class="form-control" type="password" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" />
+              <button type="submit" class="tp-btn tp-btn-2 py-3 px-4 w-100" [disabled]="passwordSaving()">
+                {{ passwordSaving() ? 'Saving...' : (hasPassword() ? 'Change password' : 'Set password') }}
+              </button>
+            </form>
           </div>
-        }
-        <div class="mb-3">
-          <label class="form-label">New password</label>
-          <input class="form-control" [class.is-invalid]="newPasswordError()" type="password" [ngModel]="newPassword" (ngModelChange)="onNewPasswordChange($event)" name="newPassword" autocomplete="new-password" />
-          @if (newPasswordError()) { <div class="invalid-feedback d-block">{{ newPasswordError() }}</div> }
-          <div class="form-text">At least 8 characters.</div>
         </div>
-        <div class="mb-4">
-          <label class="form-label">Confirm new password</label>
-          <input class="form-control" [class.is-invalid]="confirmPasswordError()" type="password" [ngModel]="confirmPassword" (ngModelChange)="onConfirmPasswordChange($event)" name="confirmPassword" autocomplete="new-password" />
-          @if (confirmPasswordError()) { <div class="invalid-feedback d-block">{{ confirmPasswordError() }}</div> }
-        </div>
-
-        @if (passwordError()) { <p class="text-danger small">{{ passwordError() }}</p> }
-
-        <button type="submit" class="tp-btn tp-btn-2 py-3 px-5" [disabled]="passwordSaving()">
-          {{ passwordSaving() ? 'Saving...' : (hasPassword() ? 'Change password' : 'Set password') }}
-        </button>
-      </form>
+      </div>
     }
   </div>
-  `
+  `,
+  styles: [`
+    /* A visually distinct side panel (border + soft background) rather than just another
+       section of the same form, so the password controls read as a separate, secondary
+       action next to the main profile details rather than one long stacked form. */
+    .tfa-password-panel {
+      background: var(--tfa-paper, #F7F5F0);
+      border: 1px solid var(--tfa-line, #D9D3C5);
+      border-radius: 6px;
+      padding: 1.5rem;
+    }
+  `]
 })
 export class ProfileComponent implements OnInit {
   private http = inject(HttpClient);
