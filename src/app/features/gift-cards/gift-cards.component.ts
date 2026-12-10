@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, HostListener } from '@angular/core';
+import { Component, OnInit, inject, signal, computed, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
@@ -90,7 +90,7 @@ const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
                      [(ngModel)]="recipientEmail" name="recipientEmail" />
               <input class="form-control form-control-sm mb-2" placeholder="Recipient name"
                      [(ngModel)]="recipientName" name="recipientName" />
-              <input class="form-control form-control-sm mb-2" [placeholder]="'Your name (' + (auth.currentUser()?.fullName || 'shown on card') + ')'"
+              <input class="form-control form-control-sm mb-2" [placeholder]="senderNamePlaceholder()"
                      [(ngModel)]="senderName" name="senderName" />
               <textarea class="form-control form-control-sm mb-2" rows="2" maxlength="500" placeholder="Personal message"
                         [(ngModel)]="message" name="message"></textarea>
@@ -133,9 +133,18 @@ const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
               </div>
             }
 
-            <div class="small text-uppercase" style="letter-spacing:2px; opacity:.75;">The Auth Fit &middot; Gift Card</div>
-            <div class="fs-3 fw-bold mt-1">&#8377;{{ c.initialValue | number:'1.0-0' }}</div>
-            <span class="badge mt-2" [ngClass]="statusBadgeClass(c.status)">{{ c.status }}</span>
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <div class="small text-uppercase" style="letter-spacing:2px; opacity:.75;">The Auth Fit &middot; Gift Card</div>
+                <div class="fs-3 fw-bold mt-1">&#8377;{{ c.initialValue | number:'1.0-0' }}</div>
+                <span class="badge mt-2" [ngClass]="statusBadgeClass(c.status)">{{ c.status }}</span>
+              </div>
+              @if (c.expiresAt) {
+                <div class="small text-end text-nowrap" style="opacity:.75; padding-top: 2.1rem;">
+                  Valid until<br/>{{ c.expiresAt | date:'mediumDate' }}
+                </div>
+              }
+            </div>
 
             <div class="mt-3 px-2 py-2 rounded-2 text-center" style="background: rgba(255,255,255,0.12); border: 1px dashed rgba(255,255,255,0.55); font-family: 'Courier New', monospace; letter-spacing: 1.5px; font-size: .92rem;">
               {{ c.code }}
@@ -144,7 +153,6 @@ const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
             <div class="small mt-3" style="opacity:.9;">
               <div>Balance: <strong>&#8377;{{ c.balance | number:'1.2-2' }}</strong></div>
               @if (c.recipientEmail) { <div class="text-truncate">To: {{ c.recipientName || c.recipientEmail }}</div> }
-              @if (c.expiresAt) { <div>Valid until {{ c.expiresAt | date:'mediumDate' }}</div> }
             </div>
             @if (c.message) {
               <p class="small fst-italic mt-2 mb-0" style="opacity:.85;">&ldquo;{{ c.message }}&rdquo;</p>
@@ -182,6 +190,25 @@ const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
     }
     .tfa-gc-card {
       background: linear-gradient(135deg,#1b1b2f 0%,#3a2d52 55%,#5a3a66 100%);
+    }
+
+    /* The site theme's main.css forces height:56px/line-height:56px on every
+       input[type=text|email|number|...] and textarea, keyed off the HTML type attribute - the
+       "Recipient name" field happens to have no type attribute at all (so it never matches that
+       selector and falls back to Bootstrap's normal small-input height), which is why it looked
+       shorter than "Recipient email"/the amount field next to it. Overriding back down to
+       Bootstrap's own form-control-sm sizing here so every field in this compact form matches. */
+    .tfa-gc-create input.form-control-sm {
+      height: calc(1.5em + .5rem + 2px) !important;
+      line-height: 1.5 !important;
+      padding: .25rem .5rem !important;
+      font-size: .875rem !important;
+    }
+    .tfa-gc-create textarea.form-control-sm {
+      height: auto !important;
+      line-height: 1.4 !important;
+      padding: .25rem .5rem !important;
+      font-size: .875rem !important;
     }
 
     .tfa-gc-share {
@@ -234,6 +261,13 @@ export class GiftCardsComponent implements OnInit {
   recipientName = '';
   senderName = '';
   message = '';
+
+  /** Pulled live from whoever's logged in - never a hardcoded example name. Falls back to a
+   * plain prompt when the account has no name on file yet. */
+  senderNamePlaceholder = computed(() => {
+    const name = this.auth.currentUser()?.fullName;
+    return name ? `Your name (${name})` : 'Your name';
+  });
 
   purchasing = signal(false);
   error = signal('');

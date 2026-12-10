@@ -62,7 +62,7 @@ type Step = 'PHONE' | 'VERIFY' | 'PROFILE';
       <form (ngSubmit)="onProfileSubmit()">
         <div class="mb-3">
           <label class="form-label">Full name</label>
-          <input class="form-control" [(ngModel)]="fullName" name="fullName" placeholder="e.g. Naveen Bangwal" autocomplete="name" />
+          <input class="form-control" [(ngModel)]="fullName" name="fullName" placeholder="Your full name" autocomplete="name" />
         </div>
         <div class="mb-3">
           <label class="form-label">Email <span class="text-muted small">(optional)</span></label>
