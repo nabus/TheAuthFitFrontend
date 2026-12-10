@@ -44,7 +44,7 @@ import { RecentlyViewedComponent } from '../../shared/components/recently-viewed
       <h2 class="tfa-section-label">Shop by category<span class="tfa-section-rule"></span></h2>
       <div class="tfa-category-strip">
         @for (cat of categoryTiles; track cat.slug) {
-          <a [routerLink]="['/shop']" [queryParams]="{[cat.param]: cat.slug}" class="tfa-category-tile">
+          <a [routerLink]="['/shop']" [queryParams]="tileQueryParams(cat)" class="tfa-category-tile">
             <div class="tfa-category-img">
               <div class="tfa-category-img-bg" [style.backgroundImage]="'url(' + cat.img + ')'"></div>
               <span class="tfa-category-label">{{ cat.label }}</span>
@@ -385,7 +385,10 @@ export class HomeComponent implements OnInit, OnDestroy {
   // hierarchy (a product can be tagged "Men" + "Gym Wear" at once), see
   // migration 028_gym_sportswear_categories.sql and ProductsController.FilterByCategoryAndSearch.
   // `param` picks which query param this tile links with - 'type' for the 4 product-type tiles,
-  // 'category' for the demographic ones - see the dynamic [queryParams] binding above.
+  // 'category' for the demographic ones - see tileQueryParams() below, used by the [queryParams]
+  // binding above (an Angular template expression can't use a computed property key like
+  // {[cat.param]: cat.slug} directly - NG5002 "Parser Error" at build time - so that object is
+  // built in real TypeScript here instead).
   categoryTiles = [
     { slug: 'gym-wear', label: 'Gym Wear', param: 'type', img: 'https://images.unsplash.com/photo-1761946356399-8335dbdce394?w=500&q=80' },
     { slug: 'sportswear', label: 'Sportswear', param: 'type', img: 'https://images.unsplash.com/photo-1597076545399-91a3ff0e71b3?w=500&q=80' },
@@ -396,6 +399,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     { slug: 'unisex', label: 'Unisex', param: 'category', img: 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=500&q=80' },
     { slug: 'accessories', label: 'Accessories', param: 'category', img: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=500&q=80' }
   ];
+
+  tileQueryParams(cat: { slug: string; param: string }): Record<string, string> {
+    return { [cat.param]: cat.slug };
+  }
 
   features = [
     { icon: 'bi-truck', title: 'Free delivery', subtitle: 'On every order' },
