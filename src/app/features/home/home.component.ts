@@ -380,20 +380,18 @@ export class HomeComponent implements OnInit, OnDestroy {
   activeSlide = signal(0);
   private slideTimer: ReturnType<typeof setInterval> | undefined;
 
-  // Leads with the new product-TYPE categories (the gym/sportswear pivot's focus), then the
-  // existing demographic ones - these are two independent filter dimensions, not a parent/child
-  // hierarchy (a product can be tagged "Men" + "Gym Wear" at once), see
-  // migration 028_gym_sportswear_categories.sql and ProductsController.FilterByCategoryAndSearch.
-  // `param` picks which query param this tile links with - 'type' for the 4 product-type tiles,
-  // 'category' for the demographic ones - see tileQueryParams() below, used by the [queryParams]
+  // Demographic categories only, matching the navbar/footer menu - the product-TYPE categories
+  // (Gym Wear/Sportswear/Yoga/Gear & Accessories, see migration
+  // 028_gym_sportswear_categories.sql and ProductsController.FilterByCategoryAndSearch) still
+  // exist and are fully filterable via /shop?type=<slug>, just not surfaced as their own tiles
+  // or nav links for now - with a small catalog, a dedicated tile/landing page per type would
+  // often look sparse. Revisit once there's enough stock per type to justify it.
+  // `param` is kept (rather than hardcoding `category`) so a type tile can be added back later
+  // without changing the template - see tileQueryParams() below, used by the [queryParams]
   // binding above (an Angular template expression can't use a computed property key like
   // {[cat.param]: cat.slug} directly - NG5002 "Parser Error" at build time - so that object is
   // built in real TypeScript here instead).
   categoryTiles = [
-    { slug: 'gym-wear', label: 'Gym Wear', param: 'type', img: 'https://images.unsplash.com/photo-1761946356399-8335dbdce394?w=500&q=80' },
-    { slug: 'sportswear', label: 'Sportswear', param: 'type', img: 'https://images.unsplash.com/photo-1597076545399-91a3ff0e71b3?w=500&q=80' },
-    { slug: 'yoga', label: 'Yoga', param: 'type', img: 'https://images.unsplash.com/photo-1626444231642-6bd985bca16a?w=500&q=80' },
-    { slug: 'gear-accessories', label: 'Gear & Accessories', param: 'type', img: 'https://images.unsplash.com/photo-1623874106686-5be2b325c8f1?w=500&q=80' },
     { slug: 'men', label: 'Men', param: 'category', img: 'https://images.unsplash.com/photo-1516257984-b1b4d707412e?w=500&q=80' },
     { slug: 'women', label: 'Women', param: 'category', img: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500&q=80' },
     { slug: 'unisex', label: 'Unisex', param: 'category', img: 'https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=500&q=80' },
