@@ -112,6 +112,8 @@ export const routes: Routes = [
       { path: 'gift-cards', loadComponent: () => import('./features/admin/admin-gift-cards/admin-gift-cards.component').then(m => m.AdminGiftCardsComponent) },
       { path: 'marketing', loadComponent: () => import('./features/admin/admin-marketing/admin-marketing.component').then(m => m.AdminMarketingComponent) },
       { path: 'blog', loadComponent: () => import('./features/admin/admin-blog/admin-blog.component').then(m => m.AdminBlogComponent) },
+      { path: 'blog/new', loadComponent: () => import('./features/admin/admin-blog-editor/admin-blog-editor.component').then(m => m.AdminBlogEditorComponent) },
+      { path: 'blog/:id/edit', loadComponent: () => import('./features/admin/admin-blog-editor/admin-blog-editor.component').then(m => m.AdminBlogEditorComponent) },
       { path: 'orders', loadComponent: () => import('./features/admin/admin-orders/admin-orders.component').then(m => m.AdminOrdersComponent) },
       { path: 'users', loadComponent: () => import('./features/admin/admin-users/admin-users.component').then(m => m.AdminUsersComponent) },
       { path: 'users/:id/orders', loadComponent: () => import('./features/admin/admin-user-orders/admin-user-orders.component').then(m => m.AdminUserOrdersComponent) },

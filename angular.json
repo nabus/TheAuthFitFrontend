@@ -19,7 +19,9 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               { "glob": "**/*", "input": "src/assets", "output": "assets" },
-              "src/favicon.ico"
+              "src/favicon.ico",
+              "src/robots.txt",
+              "src/llms.txt"
             ],
             "styles": [
               "node_modules/bootstrap-icons/font/bootstrap-icons.css",

@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed, effect, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -7,6 +7,7 @@ import { ProductService } from '../../core/services/product.service';
 import { CartService } from '../../core/services/cart.service';
 import { AuthService } from '../../core/services/auth.service';
 import { WishlistService } from '../../core/services/wishlist.service';
+import { SeoService } from '../../core/services/seo.service';
 import { environment } from '../../../environments/environment';
 import { ProductDetail, ProductVariant, ReferralSummary } from '../../core/models/models';
 import { RelatedProductsComponent } from '../../shared/components/related-products/related-products.component';
@@ -477,7 +478,7 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
     }
   `]
 })
-export class ProductDetailComponent implements OnInit {
+export class ProductDetailComponent implements OnInit, OnDestroy {
   // Same threshold as the product card's "Only N left" badge (product-card.component.ts),
   // kept in sync by eye since the two live in separate components with no shared constant yet.
   readonly lowStockThreshold = 10;
@@ -491,6 +492,7 @@ export class ProductDetailComponent implements OnInit {
   private wishlistSvc = inject(WishlistService);
   private http = inject(HttpClient);
   private toastr = inject(ToastrService);
+  private seo = inject(SeoService);
 
   product = signal<ProductDetail | null>(null);
   activeIndex = signal(0);
@@ -649,6 +651,7 @@ export class ProductDetailComponent implements OnInit {
       if (!slug) return;
       this.productService.getBySlug(slug).subscribe((p) => {
         this.product.set(p);
+        this.applySeo(p);
 
         // Record this view for the "Recently viewed" strip - after the real product has
         // loaded, so the cached snapshot has accurate name/price/image rather than placeholders.
@@ -670,6 +673,58 @@ export class ProductDetailComponent implements OnInit {
         if (this.sizeOptions().length) this.selectedSize.set(this.sizeOptions()[0]);
         this.activeIndex.set(0);
       });
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.seo.clear();
+  }
+
+  /** Mirrors the bot-rendered version of this page (ShareController.cs's Product()) so a real
+   * browser's tab title/meta and Google's JS-rendered DOM stay in sync with what crawlers see. */
+  private applySeo(p: ProductDetail): void {
+    const price = p.discountPrice ?? p.basePrice;
+    const description = p.description
+      ? (p.description.length > 200 ? p.description.slice(0, 200).trimEnd() + '...' : p.description)
+      : `${p.name} - ₹${Math.round(price)} at The Auth Fit.`;
+    const firstImage = p.images[0];
+    const image = firstImage?.detailUrl ?? firstImage?.cardUrl;
+    const inStock = p.variants.some((v) => v.isActive && (v.stockQty > 0 || v.allowPreorder));
+
+    this.seo.set({
+      title: `${p.name} | The Auth Fit`,
+      description,
+      path: `/product/${p.slug}`,
+      image,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Product',
+          name: p.name,
+          sku: p.sku,
+          description,
+          image,
+          url: `https://theauthfit.com/product/${p.slug}`,
+          brand: { '@type': 'Brand', name: p.brandName ?? 'The Auth Fit' },
+          offers: {
+            '@type': 'Offer',
+            url: `https://theauthfit.com/product/${p.slug}`,
+            priceCurrency: 'INR',
+            price,
+            availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            seller: { '@type': 'Organization', name: 'The Auth Fit' }
+          }
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://theauthfit.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Shop', item: 'https://theauthfit.com/shop' },
+            { '@type': 'ListItem', position: 3, name: p.name, item: `https://theauthfit.com/product/${p.slug}` }
+          ]
+        }
+      ]
     });
   }
 

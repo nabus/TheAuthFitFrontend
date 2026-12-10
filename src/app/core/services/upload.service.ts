@@ -42,4 +42,14 @@ export class UploadService {
     formData.append('file', file);
     return this.http.post<{ coverUrl: string; thumbUrl: string }>(`${environment.apiBaseUrl}/admin/uploads/blog-image`, formData);
   }
+
+  /** Uploads a photo to be inserted inline in a blog post's rich-text body - unlike
+   * uploadBlogImage's cover/thumb crops, this keeps the photo's own aspect ratio (see
+   * AdminUploadsController.UploadBlogContentImage). Used by AdminBlogEditorComponent's
+   * rich-text toolbar. */
+  uploadBlogContentImage(file: File): Observable<{ url: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ url: string }>(`${environment.apiBaseUrl}/admin/uploads/blog-content-image`, formData);
+  }
 }

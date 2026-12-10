@@ -1,0 +1,66 @@
+# The Auth Fit - robots.txt
+# Applies to every crawler, human-run or AI, by default; exceptions are listed per-bot below.
+
+User-agent: *
+Allow: /
+Disallow: /secure-admin
+Disallow: /checkout
+Disallow: /account
+Disallow: /cart
+Disallow: /api/
+
+# --- Search engines ---------------------------------------------------------------
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+# --- AI assistants / AI search crawlers -------------------------------------------
+# Explicitly allowed so shoppers asking ChatGPT/Claude/Perplexity/Gemini about The Auth Fit's
+# products, policies and journal get accurate, current answers grounded in this site rather than
+# stale or third-party information. See /llms.txt for a plain-language summary of the site aimed
+# at these assistants specifically.
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Bytespider
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+Sitemap: https://theauthfit.com/api/sitemap.xml

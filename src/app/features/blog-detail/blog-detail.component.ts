@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { BlogService } from '../../core/services/blog.service';
+import { SeoService } from '../../core/services/seo.service';
 import { BlogPostDetail } from '../../core/models/models';
 
 /** Single blog/lookbook post - Body is admin-authored HTML (written in the admin's rich text
@@ -35,10 +36,11 @@ import { BlogPostDetail } from '../../core/models/models';
   `,
   styles: [`.tfa-blog-body :first-child { margin-top: 0; }`]
 })
-export class BlogDetailComponent implements OnInit {
+export class BlogDetailComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private blog = inject(BlogService);
   private sanitizer = inject(DomSanitizer);
+  private seo = inject(SeoService);
 
   loading = signal(true);
   post = signal<BlogPostDetail | null>(null);
@@ -53,8 +55,43 @@ export class BlogDetailComponent implements OnInit {
         this.loading.set(false);
         this.post.set(p);
         this.bodyHtml.set(this.sanitizer.bypassSecurityTrustHtml(p.body));
+        this.applySeo(p, slug);
       },
       error: () => this.loading.set(false)
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.seo.clear();
+  }
+
+  /** Mirrors the bot-rendered version of this page (BotController.cs's BlogDetail()) so a real
+   * browser's tab title/meta and Google's JS-rendered DOM stay in sync with what crawlers see. */
+  private applySeo(p: BlogPostDetail, slug: string): void {
+    // Strip tags for the meta description - p.body is HTML, and a <meta> value should be
+    // plain text, not markup a reader would otherwise see literally in search snippets.
+    const plainBody = p.body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const description = p.excerpt ?? (plainBody.length > 200 ? plainBody.slice(0, 200) + '...' : plainBody);
+    const url = `https://theauthfit.com/blog/${slug}`;
+
+    this.seo.set({
+      title: `${p.title} | The Auth Fit`,
+      description,
+      path: `/blog/${slug}`,
+      image: p.coverImageUrl,
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: p.title,
+        image: p.coverImageUrl ?? 'https://theauthfit.com/assets/brand/logo-black.png',
+        datePublished: p.publishedAt,
+        author: { '@type': 'Person', name: p.authorName ?? 'The Auth Fit' },
+        publisher: {
+          '@type': 'Organization', name: 'The Auth Fit',
+          logo: { '@type': 'ImageObject', url: 'https://theauthfit.com/assets/brand/logo-black.png' }
+        },
+        mainEntityOfPage: url
+      }
     });
   }
 }

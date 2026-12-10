@@ -80,7 +80,7 @@ import { AdminGiftCardListItem, GiftCardTransaction } from '../../../core/models
         </div>
         <div class="mb-2">
           <label class="form-label small mb-1">Reason (required, visible in the ledger)</label>
-          <input class="form-control form-control-sm" placeholder="e.g. Goodwill credit for order TFA..." [(ngModel)]="issueForm.reason" />
+          <input class="form-control form-control-sm" placeholder="e.g. Goodwill credit for order TAF..." [(ngModel)]="issueForm.reason" />
         </div>
         @if (issueError()) { <div class="alert alert-danger py-1 small">{{ issueError() }}</div> }
         <div class="text-end">
