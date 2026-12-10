@@ -47,7 +47,6 @@ import { SearchSuggestions } from '../../../core/models/models';
                       <li><a routerLink="/shop" [queryParams]="{category:'women'}">Women</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'unisex'}">Unisex</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'accessories'}">Accessories</a></li>
-                      <li><a routerLink="/blog" routerLinkActive="active">Journal</a></li>
                     </ul>
                   </nav>
                 </div>
@@ -179,7 +178,6 @@ import { SearchSuggestions } from '../../../core/models/models';
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'women'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Women</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'unisex'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Unisex</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'accessories'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Accessories</a></li>
-                <li class="mb-2"><a routerLink="/blog" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Journal</a></li>
               </ul>
             </div>
           </div>
