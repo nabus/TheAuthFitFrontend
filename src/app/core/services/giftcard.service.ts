@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { GiftCardBalance } from '../models/models';
+import { GiftCardBalance, MyGiftCardListItem } from '../models/models';
 
 export interface GiftCardPurchaseResponse {
   giftCardId: string;
@@ -25,5 +25,9 @@ export class GiftCardService {
 
   balance(code: string): Observable<GiftCardBalance> {
     return this.http.get<GiftCardBalance>(`${environment.apiBaseUrl}/giftcards/balance/${encodeURIComponent(code)}`);
+  }
+
+  mine(): Observable<MyGiftCardListItem[]> {
+    return this.http.get<MyGiftCardListItem[]>(`${environment.apiBaseUrl}/giftcards/mine`);
   }
 }

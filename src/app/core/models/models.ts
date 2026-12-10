@@ -346,6 +346,20 @@ export interface AdminGiftCardListItem {
   createdAt: string;
 }
 
+/** A card the current customer themselves purchased - see GiftCardsController.Mine(). */
+export interface MyGiftCardListItem {
+  id: string;
+  code: string;
+  initialValue: number;
+  balance: number;
+  status: 'PENDING_PAYMENT' | 'ACTIVE' | 'DISABLED';
+  recipientEmail?: string;
+  recipientName?: string;
+  message?: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
 // --- Newsletter / marketing campaigns ------------------------------------------------
 
 export interface AdminNewsletterSubscriber {
