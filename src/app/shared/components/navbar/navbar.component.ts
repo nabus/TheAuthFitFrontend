@@ -62,6 +62,11 @@ import { SearchSuggestions } from '../../../core/models/models';
                       </button>
                     </div>
                     <div class="tp-header-action-item">
+                      <a routerLink="/gift-cards" class="tp-header-action-btn tfa-tip" aria-label="Gift cards" data-tip="Gift cards">
+                        <i class="bi bi-gift fs-5"></i>
+                      </a>
+                    </div>
+                    <div class="tp-header-action-item">
                       <a [routerLink]="auth.isLoggedIn() ? '/account/wishlist' : '/login'" class="tp-header-action-btn" aria-label="Wishlist">
                         <i class="bi bi-heart fs-5"></i>
                         @if (wishlist.count() > 0) {
