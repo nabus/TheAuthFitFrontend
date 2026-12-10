@@ -25,9 +25,9 @@ import { RecentlyViewedComponent } from '../../shared/components/recently-viewed
         <div class="tfa-hero-media" [class.is-active]="i === activeSlide()" [style.backgroundImage]="'url(' + img + ')'"></div>
       }
       <div class="tfa-hero-copy">
-        <p class="tfa-hero-eyebrow">New season</p>
-        <h1 class="tfa-hero-title">Considered basics,<br>made to actually fit.</h1>
-        <p class="tfa-hero-sub">Fabrics that hold their shape, sizing that doesn't lie. No seasonal gimmicks - just clothes worth keeping.</p>
+        <p class="tfa-hero-eyebrow">Train in it</p>
+        <h1 class="tfa-hero-title">Built for how<br>you train.</h1>
+        <p class="tfa-hero-sub">Gym wear, sportswear and gear with fabrics that hold their shape through every rep, squat and sprint. Sizing that doesn't lie.</p>
         <a routerLink="/shop" class="tfa-hero-cta">Shop the edit <span aria-hidden="true">&rarr;</span></a>
       </div>
       @if (heroImages.length > 1) {
@@ -373,14 +373,21 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly skeletonSlots = Array.from({ length: 12 }, (_, i) => i);
 
   heroImages = [
-    'https://images.unsplash.com/photo-1758537698215-af1e35acb911?w=1600&q=80',
-    'https://images.unsplash.com/photo-1517502166878-35c93a0072f0?w=1600&q=80',
-    'https://images.unsplash.com/photo-1560996025-52787a114391?w=1600&q=80'
+    'https://images.unsplash.com/photo-1761946356399-8335dbdce394?w=1600&q=80',
+    'https://images.unsplash.com/photo-1626444231642-6bd985bca16a?w=1600&q=80',
+    'https://images.unsplash.com/photo-1623874106686-5be2b325c8f1?w=1600&q=80'
   ];
   activeSlide = signal(0);
   private slideTimer: ReturnType<typeof setInterval> | undefined;
 
+  // Leads with the new product-type categories (the gym/sportswear pivot's focus), then the
+  // existing demographic ones - both kinds of category live side by side in the DB (a product
+  // can be tagged "Men" + "Gym Wear" at once), see migration 028_gym_sportswear_categories.sql.
   categoryTiles = [
+    { slug: 'gym-wear', label: 'Gym Wear', img: 'https://images.unsplash.com/photo-1761946356399-8335dbdce394?w=500&q=80' },
+    { slug: 'sportswear', label: 'Sportswear', img: 'https://images.unsplash.com/photo-1626444231642-6bd985bca16a?w=500&q=80' },
+    { slug: 'fitness-wear', label: 'Fitness Wear', img: 'https://images.unsplash.com/photo-1597076545399-91a3ff0e71b3?w=500&q=80' },
+    { slug: 'gear-accessories', label: 'Gear & Accessories', img: 'https://images.unsplash.com/photo-1623874106686-5be2b325c8f1?w=500&q=80' },
     { slug: 'men', label: 'Men', img: 'https://images.unsplash.com/photo-1516257984-b1b4d707412e?w=500&q=80' },
     { slug: 'women', label: 'Women', img: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500&q=80' },
     { slug: 'kids', label: 'Kids', img: 'https://images.unsplash.com/photo-1522771930-78848d9293e8?w=500&q=80' },

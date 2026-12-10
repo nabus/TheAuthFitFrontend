@@ -20,7 +20,7 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
                 <div class="tp-footer-logo">
                   <img src="assets/brand/logo.svg" alt="The Auth Fit" style="height: 34px; width: auto;" />
                 </div>
-                <p class="tp-footer-desc">Authentic fits, considered pieces - quality basics with finishing that holds up.</p>
+                <p class="tp-footer-desc">Gym wear, sportswear and gear built for how you actually train - fits that hold up, rep after rep.</p>
               </div>
             </div>
             <div class="col-lg-2 col-md-6">
