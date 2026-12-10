@@ -57,7 +57,7 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
           </select>
         </div>
         <div class="col-md-6">
-          <label class="form-label small mb-1 d-block">Categories <span class="text-danger">*</span> <span class="text-muted">(select at least one - tag every product with Men/Women/Kids/Unisex/Accessories. Tagging "Unisex" automatically also shows it under Men and Women.)</span></label>
+          <label class="form-label small mb-1 d-block">Categories <span class="text-danger">*</span> <span class="text-muted">(select at least one - tag every product with a demographic (Men/Women/Unisex/Accessories) and a type (Gym Wear/Sportswear/Yoga/Gear & Accessories). Tagging "Unisex" automatically also shows it under Men and Women.)</span></label>
           <div class="d-flex flex-wrap gap-3">
             @for (cat of categoryOptions(); track cat.id) {
               <div class="form-check">
@@ -443,7 +443,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       return;
     }
     if (this.form.categoryIds.length === 0) {
-      this.saveError.set('Select at least one category (Men/Women/Kids/Unisex/Accessories).');
+      this.saveError.set('Select at least one category (a demographic and a type).');
       return;
     }
     this.saving.set(true);

@@ -9,9 +9,18 @@ import { ProductCardComponent, ProductCardSkeletonComponent } from '../../shared
 const CATEGORIES = [
   { slug: 'men', label: 'Men' },
   { slug: 'women', label: 'Women' },
-  { slug: 'kids', label: 'Kids' },
   { slug: 'unisex', label: 'Unisex' },
   { slug: 'accessories', label: 'Accessories' }
+];
+
+// A second, independent filter dimension from CATEGORIES above - "category" is who it's for,
+// "type" is what it is. Both AND together server-side (see ProductsController.FilterByCategoryAndSearch),
+// so a shopper can land on Gym Wear + Men at once; neither one clears the other.
+const TYPES = [
+  { slug: 'gym-wear', label: 'Gym Wear' },
+  { slug: 'sportswear', label: 'Sportswear' },
+  { slug: 'yoga', label: 'Yoga' },
+  { slug: 'gear-accessories', label: 'Gear & Accessories' }
 ];
 
 /**
@@ -21,7 +30,10 @@ const CATEGORIES = [
  * is standard, functional e-commerce UX rather than a stylistic choice worth changing.
  *
  * Search is also reachable from the header's search icon (navbar.component.ts), which
- * routes here with a ?search= query param - read alongside ?category= on init.
+ * routes here with a ?search= query param - read alongside ?category=/?type= on init.
+ * ?category= (Men/Women/Unisex/Accessories) and ?type= (Gym Wear/Sportswear/Yoga/Gear &
+ * Accessories) are two independent filter dimensions over the same tagging that AND
+ * together server-side - see ProductsController.FilterByCategoryAndSearch.
  */
 @Component({
   selector: 'tfa-shop',
@@ -29,7 +41,7 @@ const CATEGORIES = [
   imports: [CommonModule, FormsModule, NgTemplateOutlet, ProductCardComponent, ProductCardSkeletonComponent],
   template: `
   <section class="tfa-shop">
-    <p class="tfa-shop-crumb">Shop @if (activeCategoryLabel()) { / {{ activeCategoryLabel() }} }</p>
+    <p class="tfa-shop-crumb">Shop @if (activeTypeLabel() || activeCategoryLabel()) { / {{ pageTitle() }} }</p>
 
     <div class="tfa-filters-trigger">
       <button type="button" class="tfa-filters-btn" data-bs-toggle="offcanvas" data-bs-target="#tfaShopFilters" aria-controls="tfaShopFilters">
@@ -39,6 +51,16 @@ const CATEGORIES = [
     </div>
 
     <ng-template #filtersTpl>
+      <div class="tfa-filter-group">
+        <h2 class="tfa-filter-title">Type</h2>
+        <ul class="tfa-filter-list">
+          <li><a [class.active]="!type()" (click)="setType(undefined)">All</a></li>
+          @for (t of types; track t.slug) {
+            <li><a [class.active]="type() === t.slug" (click)="setType(t.slug)">{{ t.label }}</a></li>
+          }
+        </ul>
+      </div>
+
       <div class="tfa-filter-group">
         <h2 class="tfa-filter-title">Category</h2>
         <ul class="tfa-filter-list">
@@ -133,7 +155,7 @@ const CATEGORIES = [
     <div class="tfa-shop-layout">
       <div class="tfa-shop-left">
         <div class="tfa-shop-title-block">
-          <h1 class="tfa-shop-title">{{ activeCategoryLabel() || 'All products' }}</h1>
+          <h1 class="tfa-shop-title">{{ pageTitle() }}</h1>
           <p class="tfa-shop-count">{{ loading() ? 'Loading...' : products().length + (products().length === 1 ? ' piece' : ' pieces') }}</p>
         </div>
 
@@ -362,6 +384,7 @@ export class ShopComponent implements OnInit, OnDestroy {
   private router = inject(Router);
 
   categories = CATEGORIES;
+  types = TYPES;
   products = signal<ProductListItem[]>([]);
   loading = signal(true);
   // Fixed-length placeholder array for the skeleton grid - 12 covers a typical desktop row
@@ -369,6 +392,7 @@ export class ShopComponent implements OnInit, OnDestroy {
   readonly skeletonSlots = Array.from({ length: 12 }, (_, i) => i);
   search = signal('');
   category = signal<string | undefined>(undefined);
+  type = signal<string | undefined>(undefined);
   inStockOnly = false;
 
   // Price bounds + the colors actually available for the current category/search (see
@@ -402,13 +426,26 @@ export class ShopComponent implements OnInit, OnDestroy {
     return this.categories.find((c) => c.slug === this.category())?.label;
   }
 
+  activeTypeLabel(): string | undefined {
+    return this.types.find((t) => t.slug === this.type())?.label;
+  }
+
+  /// Combines both filter dimensions for the breadcrumb/H1 - "Gym Wear · Men" when both are set,
+  /// just one when only one is, 'All products' when neither is.
+  pageTitle(): string {
+    const parts = [this.activeTypeLabel(), this.activeCategoryLabel()].filter((s): s is string => !!s);
+    return parts.length ? parts.join(' · ') : 'All products';
+  }
+
   ngOnInit(): void {
     this.route.queryParamMap.subscribe((params) => {
       const nextCategory = params.get('category') ?? undefined;
+      const nextType = params.get('type') ?? undefined;
       const nextSearch = params.get('search') ?? '';
       const isFirstLoad = !this.initialLoadDone;
-      const categoryOrSearchChanged = nextCategory !== this.category() || nextSearch !== this.search();
+      const categoryOrSearchChanged = nextCategory !== this.category() || nextType !== this.type() || nextSearch !== this.search();
       this.category.set(nextCategory);
+      this.type.set(nextType);
       this.search.set(nextSearch);
 
       if (!isFirstLoad && !categoryOrSearchChanged) {
@@ -468,11 +505,18 @@ export class ShopComponent implements OnInit, OnDestroy {
   }
 
   setCategory(slug: string | undefined): void {
-    this.router.navigate(['/shop'], { queryParams: slug ? { category: slug } : {} });
+    // Carries the current type along (and drops everything else, same as before) so picking a
+    // category doesn't clear an already-selected type, or vice versa in setType below - the two
+    // dimensions combine rather than compete.
+    this.router.navigate(['/shop'], { queryParams: { category: slug || null, type: this.type() || null } });
+  }
+
+  setType(slug: string | undefined): void {
+    this.router.navigate(['/shop'], { queryParams: { category: this.category() || null, type: slug || null } });
   }
 
   private loadFilterOptions(): void {
-    this.productService.filterOptions({ category: this.category(), search: this.search() }).subscribe({
+    this.productService.filterOptions({ category: this.category(), type: this.type(), search: this.search() }).subscribe({
       next: (opts) => {
         this.filterOptions.set(opts);
         this.priceMinInput = this.urlMinPrice != null
@@ -602,7 +646,7 @@ export class ShopComponent implements OnInit, OnDestroy {
 
   fetch(): void {
     this.loading.set(true);
-    const params: Parameters<ProductService['list']>[0] = { category: this.category(), search: this.search() };
+    const params: Parameters<ProductService['list']>[0] = { category: this.category(), type: this.type(), search: this.search() };
     if (this.filterOptionsLoaded) {
       params.minPrice = this.priceMinInput;
       params.maxPrice = this.priceMaxInput;

@@ -28,9 +28,12 @@ import { NewsletterService } from '../../../core/services/newsletter.service';
                 <h4 class="tp-footer-widget-title">Shop</h4>
                 <div class="tp-footer-widget-content">
                   <ul class="list-unstyled">
+                    <li><a routerLink="/shop" [queryParams]="{type:'gym-wear'}">Gym Wear</a></li>
+                    <li><a routerLink="/shop" [queryParams]="{type:'sportswear'}">Sportswear</a></li>
+                    <li><a routerLink="/shop" [queryParams]="{type:'yoga'}">Yoga</a></li>
+                    <li><a routerLink="/shop" [queryParams]="{type:'gear-accessories'}">Gear & Accessories</a></li>
                     <li><a routerLink="/shop" [queryParams]="{category:'men'}">Men</a></li>
                     <li><a routerLink="/shop" [queryParams]="{category:'women'}">Women</a></li>
-                    <li><a routerLink="/shop" [queryParams]="{category:'kids'}">Kids</a></li>
                     <li><a routerLink="/shop" [queryParams]="{category:'accessories'}">Accessories</a></li>
                     <li><a routerLink="/blog">Journal</a></li>
                   </ul>

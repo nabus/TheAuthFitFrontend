@@ -9,7 +9,7 @@ export class ProductService {
   constructor(private http: HttpClient) {}
 
   list(params: {
-    category?: string; search?: string; page?: number;
+    category?: string; type?: string; search?: string; page?: number;
     minPrice?: number; maxPrice?: number; colorIds?: number[]; sizeIds?: number[];
     brandIds?: number[]; minRating?: number;
   } = {}): Observable<ProductListItem[]> {
@@ -25,8 +25,8 @@ export class ProductService {
     return this.http.get<ProductListItem[]>(`${environment.apiBaseUrl}/products${query}`);
   }
 
-  /** Price-range bounds + the colors actually available, scoped to the current category/search. */
-  filterOptions(params: { category?: string; search?: string } = {}): Observable<ProductFilterOptions> {
+  /** Price-range bounds + the colors actually available, scoped to the current category/type/search. */
+  filterOptions(params: { category?: string; type?: string; search?: string } = {}): Observable<ProductFilterOptions> {
     let query = '';
     const parts = Object.entries(params).filter(([, v]) => v !== undefined && v !== '');
     if (parts.length) query = '?' + parts.map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');

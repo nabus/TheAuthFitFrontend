@@ -43,9 +43,12 @@ import { SearchSuggestions } from '../../../core/models/models';
                   <nav class="tp-main-menu-content">
                     <ul>
                       <li><a routerLink="/shop" routerLinkActive="active">Shop</a></li>
+                      <li><a routerLink="/shop" [queryParams]="{type:'gym-wear'}">Gym Wear</a></li>
+                      <li><a routerLink="/shop" [queryParams]="{type:'sportswear'}">Sportswear</a></li>
+                      <li><a routerLink="/shop" [queryParams]="{type:'yoga'}">Yoga</a></li>
+                      <li><a routerLink="/shop" [queryParams]="{type:'gear-accessories'}">Gear & Accessories</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'men'}">Men</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'women'}">Women</a></li>
-                      <li><a routerLink="/shop" [queryParams]="{category:'kids'}">Kids</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'unisex'}">Unisex</a></li>
                       <li><a routerLink="/shop" [queryParams]="{category:'accessories'}">Accessories</a></li>
                       <li><a routerLink="/blog" routerLinkActive="active">Journal</a></li>
@@ -176,9 +179,12 @@ import { SearchSuggestions } from '../../../core/models/models';
                      any of these links now also collapses this same menu, instead of leaving it
                      open (and covering the page) after routerLink has already navigated away. -->
                 <li class="mb-2"><a routerLink="/shop" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Shop</a></li>
+                <li class="mb-2"><a routerLink="/shop" [queryParams]="{type:'gym-wear'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Gym Wear</a></li>
+                <li class="mb-2"><a routerLink="/shop" [queryParams]="{type:'sportswear'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Sportswear</a></li>
+                <li class="mb-2"><a routerLink="/shop" [queryParams]="{type:'yoga'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Yoga</a></li>
+                <li class="mb-2"><a routerLink="/shop" [queryParams]="{type:'gear-accessories'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Gear & Accessories</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'men'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Men</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'women'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Women</a></li>
-                <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'kids'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Kids</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'unisex'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Unisex</a></li>
                 <li class="mb-2"><a routerLink="/shop" [queryParams]="{category:'accessories'}" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Accessories</a></li>
                 <li class="mb-2"><a routerLink="/blog" data-bs-toggle="collapse" data-bs-target="#tfaMobileMenu">Journal</a></li>
