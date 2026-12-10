@@ -8,7 +8,7 @@ import { environment } from '../../../environments/environment';
 
 declare const Razorpay: any;
 
-interface OrderItem { name: string; size?: string; color?: string; unitPrice: number; quantity: number; lineTotal: number; slug?: string; imageUrl?: string; }
+interface OrderItem { name: string; size?: string; color?: string; unitPrice: number; quantity: number; lineTotal: number; slug?: string; imageUrl?: string; isPreorder?: boolean; }
 interface HistoryEntry { status: string; note?: string; createdAt: string; }
 interface OrderDetail {
   id: string; orderNumber: string; status: string; paymentStatus: string; placedAt: string;
@@ -130,6 +130,9 @@ interface OrderDetail {
                 <div class="flex-fill" style="min-width:0;">
                   @if (it.slug) { <a [routerLink]="['/product', it.slug]" class="fw-semibold">{{ it.name }}</a> }
                   @else { <span class="fw-semibold">{{ it.name }}</span> }
+                  @if (it.isPreorder) {
+                    <span class="badge rounded-pill ms-1" style="background:#eef3ff; color:#2954d6; font-weight:500;">Pre-order</span>
+                  }
                   @if (it.slug && isPurchased(o.status)) {
                     <div><a [routerLink]="['/product', it.slug]" class="small"><i class="bi bi-star"></i> Rate this product</a></div>
                   }

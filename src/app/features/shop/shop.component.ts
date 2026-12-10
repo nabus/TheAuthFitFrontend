@@ -97,6 +97,30 @@ const CATEGORIES = [
         </div>
       }
 
+      @if (filterOptions().brands.length > 0) {
+        <div class="tfa-filter-group">
+          <h2 class="tfa-filter-title">Brand</h2>
+          <div class="tfa-color-list">
+            @for (b of filterOptions().brands; track b.id) {
+              <label class="tfa-color-check">
+                <input type="checkbox" [checked]="selectedBrandIds.has(b.id)" (change)="toggleBrand(b.id)" />
+                {{ b.name }}
+              </label>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="tfa-filter-group">
+        <h2 class="tfa-filter-title">Rating</h2>
+        <ul class="tfa-filter-list">
+          <li><a [class.active]="!selectedMinRating" (click)="setMinRating(null)">All</a></li>
+          @for (r of ratingOptions; track r) {
+            <li><a [class.active]="selectedMinRating === r" (click)="setMinRating(r)">{{ r }}&#9733; &amp; up</a></li>
+          }
+        </ul>
+      </div>
+
       <div class="tfa-filter-group">
         <h2 class="tfa-filter-title">Availability</h2>
         <label class="tfa-filter-check">
@@ -350,12 +374,17 @@ export class ShopComponent implements OnInit, OnDestroy {
   // Price bounds + the colors actually available for the current category/search (see
   // ProductService.filterOptions) - minPrice/maxPrice default to 0/0 so the Price filter
   // group simply doesn't render until the real bounds load (0 > 0 is false).
-  filterOptions = signal<ProductFilterOptions>({ minPrice: 0, maxPrice: 0, colors: [], sizes: [] });
+  filterOptions = signal<ProductFilterOptions>({ minPrice: 0, maxPrice: 0, colors: [], sizes: [], brands: [] });
   filterOptionsLoaded = false;
   priceMinInput = 0;
   priceMaxInput = 0;
   selectedColorIds = new Set<number>();
   selectedSizeIds = new Set<number>();
+  selectedBrandIds = new Set<number>();
+  // Fixed star thresholds (not a range) - "4 & up" reads naturally for a rating filter and
+  // matches the shop-page convention shoppers already know from other stores. null = no filter.
+  readonly ratingOptions = [4, 3, 2, 1];
+  selectedMinRating: number | null = null;
   private priceDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 
   // Price range restored from the URL on first load (e.g. the router re-creating this
@@ -404,6 +433,16 @@ export class ShopComponent implements OnInit, OnDestroy {
         ? sizesParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
         : [];
       this.selectedSizeIds = new Set(urlSizeIds);
+
+      // Brands: same restore-from-URL pattern as colors/sizes above.
+      const brandsParam = params.get('brands');
+      const urlBrandIds = brandsParam
+        ? brandsParam.split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n))
+        : [];
+      this.selectedBrandIds = new Set(urlBrandIds);
+
+      const ratingParam = params.get('minRating');
+      this.selectedMinRating = ratingParam != null && ratingParam !== '' ? Number(ratingParam) : null;
 
       if (isFirstLoad) {
         const minParam = params.get('minPrice');
@@ -498,6 +537,19 @@ export class ShopComponent implements OnInit, OnDestroy {
     this.syncFiltersToUrl();
   }
 
+  toggleBrand(brandId: number): void {
+    if (this.selectedBrandIds.has(brandId)) this.selectedBrandIds.delete(brandId);
+    else this.selectedBrandIds.add(brandId);
+    this.fetch();
+    this.syncFiltersToUrl();
+  }
+
+  setMinRating(rating: number | null): void {
+    this.selectedMinRating = rating;
+    this.fetch();
+    this.syncFiltersToUrl();
+  }
+
   onInStockChange(): void {
     this.fetch();
     this.syncFiltersToUrl();
@@ -515,6 +567,8 @@ export class ShopComponent implements OnInit, OnDestroy {
         maxPrice: this.filterOptionsLoaded ? this.priceMaxInput : null,
         colors: this.selectedColorIds.size > 0 ? Array.from(this.selectedColorIds).join(',') : null,
         sizes: this.selectedSizeIds.size > 0 ? Array.from(this.selectedSizeIds).join(',') : null,
+        brands: this.selectedBrandIds.size > 0 ? Array.from(this.selectedBrandIds).join(',') : null,
+        minRating: this.selectedMinRating ?? null,
         inStock: this.inStockOnly ? '1' : null
       },
       queryParamsHandling: 'merge',
@@ -527,7 +581,8 @@ export class ShopComponent implements OnInit, OnDestroy {
   /// mobile Filters button. Category itself isn't counted here: it's page context (already shown
   /// in the breadcrumb/title), not a filter chip to clear.
   hasActiveFilters(): boolean {
-    if (this.selectedColorIds.size > 0 || this.selectedSizeIds.size > 0 || this.inStockOnly) return true;
+    if (this.selectedColorIds.size > 0 || this.selectedSizeIds.size > 0 || this.selectedBrandIds.size > 0
+      || this.selectedMinRating != null || this.inStockOnly) return true;
     const opts = this.filterOptions();
     return this.filterOptionsLoaded && (this.priceMinInput > opts.minPrice || this.priceMaxInput < opts.maxPrice);
   }
@@ -535,6 +590,8 @@ export class ShopComponent implements OnInit, OnDestroy {
   clearFilters(): void {
     this.selectedColorIds.clear();
     this.selectedSizeIds.clear();
+    this.selectedBrandIds.clear();
+    this.selectedMinRating = null;
     this.inStockOnly = false;
     const opts = this.filterOptions();
     this.priceMinInput = opts.minPrice;
@@ -552,6 +609,8 @@ export class ShopComponent implements OnInit, OnDestroy {
     }
     if (this.selectedColorIds.size > 0) params.colorIds = Array.from(this.selectedColorIds);
     if (this.selectedSizeIds.size > 0) params.sizeIds = Array.from(this.selectedSizeIds);
+    if (this.selectedBrandIds.size > 0) params.brandIds = Array.from(this.selectedBrandIds);
+    if (this.selectedMinRating != null) params.minRating = this.selectedMinRating;
 
     this.productService.list(params).subscribe({
       next: (items) => {

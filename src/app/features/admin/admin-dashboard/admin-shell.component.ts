@@ -43,6 +43,18 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/coupons" routerLinkActive="is-active">
           <i class="bi bi-ticket-perforated me-2"></i>Coupons
         </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/quantity-discounts" routerLinkActive="is-active">
+          <i class="bi bi-boxes me-2"></i>Bundle discounts
+        </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/gift-cards" routerLinkActive="is-active">
+          <i class="bi bi-gift me-2"></i>Gift cards
+        </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/marketing" routerLinkActive="is-active">
+          <i class="bi bi-envelope-paper me-2"></i>Marketing
+        </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/blog" routerLinkActive="is-active">
+          <i class="bi bi-journal-richtext me-2"></i>Blog & lookbook
+        </a>
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/orders" routerLinkActive="is-active">
           <i class="bi bi-receipt me-2"></i>Orders
         </a>
@@ -55,6 +67,9 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/reviews" routerLinkActive="is-active">
           <i class="bi bi-star me-2"></i>Reviews
         </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/questions" routerLinkActive="is-active">
+          <i class="bi bi-question-circle me-2"></i>Q&amp;A
+        </a>
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/referrals" routerLinkActive="is-active">
           <i class="bi bi-people me-2"></i>Referrals
         </a>
@@ -63,6 +78,9 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
         </a>
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/logs" routerLinkActive="is-active">
           <i class="bi bi-journal-text me-2"></i>System logs
+        </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/feature-flags" routerLinkActive="is-active">
+          <i class="bi bi-toggles me-2"></i>Feature flags
         </a>
       </nav>
       <button class="btn btn-sm tfa-btn-outline mt-3 w-100 flex-shrink-0 text-nowrap" (click)="logout()">

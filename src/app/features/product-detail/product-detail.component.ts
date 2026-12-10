@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal, computed, effect, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ToastrService } from 'ngx-toastr';
 import { ProductService } from '../../core/services/product.service';
@@ -10,7 +10,10 @@ import { WishlistService } from '../../core/services/wishlist.service';
 import { environment } from '../../../environments/environment';
 import { ProductDetail, ProductVariant, ReferralSummary } from '../../core/models/models';
 import { RelatedProductsComponent } from '../../shared/components/related-products/related-products.component';
+import { RecentlyViewedComponent } from '../../shared/components/recently-viewed/recently-viewed.component';
+import { RecentlyViewedService } from '../../core/services/recently-viewed.service';
 import { ProductReviewsComponent } from '../../shared/components/product-reviews/product-reviews.component';
+import { ProductQaComponent } from '../../shared/components/product-qa/product-qa.component';
 
 /**
  * Rebuilt from the theme's real product-details-wrapper component (tp-product-details-*
@@ -36,7 +39,7 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
 @Component({
   selector: 'tfa-product-detail',
   standalone: true,
-  imports: [CommonModule, ProductReviewsComponent, RelatedProductsComponent],
+  imports: [CommonModule, RouterLink, ProductReviewsComponent, ProductQaComponent, RelatedProductsComponent, RecentlyViewedComponent],
   template: `
   @if (product(); as p) {
     <section class="pt-95 pb-95 tfa-pd-section">
@@ -166,7 +169,10 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
               @if (sizeOptions().length) {
                 <div class="tp-product-details-variation">
                   <div class="tp-product-details-variation-item">
-                    <h4 class="tp-product-details-variation-title">Size:</h4>
+                    <h4 class="tp-product-details-variation-title">
+                      Size:
+                      <a routerLink="/size-guide" class="small ms-2" style="font-weight:400;">Size guide</a>
+                    </h4>
                     <div class="tp-product-details-variation-list">
                       @for (s of sizeOptions(); track s) {
                         <!-- Not disabled: an out-of-stock size stays clickable (just greyed out
@@ -185,10 +191,20 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
               }
 
               @if (selectedVariant(); as v) {
-                <p class="tp-product-details-stock mb-10" [class.text-danger]="v.stockQty === 0">
-                  {{ v.stockQty > 0 ? v.stockQty + ' in stock' : 'Out of stock in this size/color' }}
+                <p class="tp-product-details-stock mb-10"
+                   [class.text-danger]="v.stockQty === 0 && !v.allowPreorder"
+                   [class.tfa-low-stock-text]="v.stockQty > 0 && v.stockQty <= lowStockThreshold">
+                  @if (v.stockQty === 0 && v.allowPreorder) {
+                    <i class="bi bi-calendar-check"></i> Available for pre-order@if (v.preorderEta) { - {{ v.preorderEta }} }
+                  } @else if (v.stockQty === 0) {
+                    Out of stock in this size/color
+                  } @else if (v.stockQty <= lowStockThreshold) {
+                    <i class="bi bi-exclamation-circle-fill"></i> Only {{ v.stockQty }} left - order soon!
+                  } @else {
+                    {{ v.stockQty }} in stock
+                  }
                 </p>
-                @if (v.stockQty === 0) {
+                @if (v.stockQty === 0 && !v.allowPreorder) {
                   @if (notifySubscribed()) {
                     <p class="small text-muted mb-10"><i class="bi bi-bell-fill"></i> We'll email you when this is back in stock.</p>
                   } @else {
@@ -254,14 +270,14 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
               <div class="tp-product-details-action-wrapper mt-20">
                 <div class="tp-product-details-add-to-cart mb-15 w-100 d-flex gap-2">
                   <button (click)="addToCart()"
-                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
+                          [disabled]="!selectedVariant() || (selectedVariant()!.stockQty === 0 && !selectedVariant()!.allowPreorder) || adding() || buyingNow()"
                           class="tp-product-details-add-to-cart-btn w-100">
-                    {{ adding() ? 'Adding...' : 'Add To Cart' }}
+                    {{ adding() ? 'Adding...' : (selectedVariant()?.stockQty === 0 && selectedVariant()?.allowPreorder) ? 'Pre-order' : 'Add To Cart' }}
                   </button>
                   <button (click)="buyNow()"
-                          [disabled]="!selectedVariant() || selectedVariant()!.stockQty === 0 || adding() || buyingNow()"
+                          [disabled]="!selectedVariant() || (selectedVariant()!.stockQty === 0 && !selectedVariant()!.allowPreorder) || adding() || buyingNow()"
                           class="tp-product-details-add-to-cart-btn tfa-buy-now-btn w-100">
-                    {{ buyingNow() ? 'Please wait...' : 'Buy Now' }}
+                    {{ buyingNow() ? 'Please wait...' : (selectedVariant()?.stockQty === 0 && selectedVariant()?.allowPreorder) ? 'Pre-order now' : 'Buy Now' }}
                   </button>
                 </div>
               </div>
@@ -273,9 +289,13 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
 
     <!-- recommended products, between the product and its reviews -->
     <tfa-related-products [slug]="p.slug"></tfa-related-products>
+    <tfa-recently-viewed [excludeId]="p.id"></tfa-recently-viewed>
 
     <!-- verified-buyer ratings & reviews -->
     <tfa-product-reviews [slug]="p.slug"></tfa-product-reviews>
+
+    <!-- pre-purchase Q&A: no purchase required to ask, unlike reviews above -->
+    <tfa-product-qa [slug]="p.slug"></tfa-product-qa>
 
     <!-- Zoom overlay: opened by clicking the main image. Wheel to zoom, drag to pan when
          zoomed in, arrow buttons / swipe to move between photos, Esc or backdrop to close. -->
@@ -365,6 +385,8 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
       border-color: #3a392f !important;
       color: #fff !important;
     }
+    .tfa-low-stock-text { color: #C0392B; font-weight: 600; }
+
     /* Greyed-out + strikethrough reads as "pick me to see why not", not "broken button" -
        the point is to invite the tap toward the Notify me flow rather than look disabled. */
     .tfa-size-unavailable {
@@ -456,6 +478,11 @@ import { ProductReviewsComponent } from '../../shared/components/product-reviews
   `]
 })
 export class ProductDetailComponent implements OnInit {
+  // Same threshold as the product card's "Only N left" badge (product-card.component.ts),
+  // kept in sync by eye since the two live in separate components with no shared constant yet.
+  readonly lowStockThreshold = 10;
+
+  private recentlyViewed = inject(RecentlyViewedService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private productService = inject(ProductService);
@@ -623,6 +650,15 @@ export class ProductDetailComponent implements OnInit {
       this.productService.getBySlug(slug).subscribe((p) => {
         this.product.set(p);
 
+        // Record this view for the "Recently viewed" strip - after the real product has
+        // loaded, so the cached snapshot has accurate name/price/image rather than placeholders.
+        const firstImage = p.images[0];
+        this.recentlyViewed.add({
+          id: p.id, slug: p.slug, name: p.name,
+          primaryImageUrl: firstImage?.cardUrl ?? firstImage?.detailUrl,
+          price: p.basePrice, discountPrice: p.discountPrice
+        });
+
         // If arriving from the cart/elsewhere with a specific color in mind (e.g. "Edit"
         // on a cart line), pre-select that color instead of just defaulting to the first.
         const requestedColorId = Number(this.route.snapshot.queryParamMap.get('color'));
@@ -652,12 +688,12 @@ export class ProductDetailComponent implements OnInit {
     return p.variants.some((v) =>
       v.size === size &&
       (this.colorOptions().length === 0 || v.colorLookupId === this.selectedColorId()) &&
-      v.stockQty > 0);
+      (v.stockQty > 0 || v.allowPreorder));
   }
 
   hasAnyStockForColor(colorId: number): boolean {
     const p = this.product();
-    return !!p && p.variants.some((v) => v.colorLookupId === colorId && v.stockQty > 0);
+    return !!p && p.variants.some((v) => v.colorLookupId === colorId && (v.stockQty > 0 || v.allowPreorder));
   }
 
   addToCart(): void {

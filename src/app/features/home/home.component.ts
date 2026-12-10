@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ProductService } from '../../core/services/product.service';
 import { ProductListItem } from '../../core/models/models';
 import { ProductCardComponent, ProductCardSkeletonComponent } from '../../shared/components/product-card/product-card.component';
+import { RecentlyViewedComponent } from '../../shared/components/recently-viewed/recently-viewed.component';
 
 /**
  * A deliberately quieter home page than the stock Shofy demo: a left-aligned editorial
@@ -16,7 +17,7 @@ import { ProductCardComponent, ProductCardSkeletonComponent } from '../../shared
 @Component({
   selector: 'tfa-home',
   standalone: true,
-  imports: [CommonModule, RouterLink, ProductCardComponent, ProductCardSkeletonComponent],
+  imports: [CommonModule, RouterLink, ProductCardComponent, ProductCardSkeletonComponent, RecentlyViewedComponent],
   template: `
   <main>
     <section class="tfa-hero">
@@ -98,6 +99,10 @@ import { ProductCardComponent, ProductCardSkeletonComponent } from '../../shared
           </div>
         </div>
       }
+    </section>
+
+    <section class="tfa-section">
+      <tfa-recently-viewed></tfa-recently-viewed>
     </section>
   </main>
   `,

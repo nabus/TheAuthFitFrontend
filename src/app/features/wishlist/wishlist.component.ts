@@ -13,7 +13,20 @@ import { WishlistItem } from '../../core/models/models';
   imports: [CommonModule, RouterLink],
   template: `
   <div class="container py-5" style="max-width: 900px;">
-    <h1 class="fs-2 mb-4" style="font-family: var(--tp-ff-heading);">My wishlist</h1>
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+      <h1 class="fs-2 mb-0" style="font-family: var(--tp-ff-heading);">My wishlist</h1>
+      @if (items().length > 0) {
+        <button class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="share()">
+          <i class="bi bi-share"></i> {{ shareCopied() ? 'Link copied!' : 'Share wishlist' }}
+        </button>
+      }
+    </div>
+    @if (shareUrl()) {
+      <div class="rounded-3 p-3 mb-4 small d-flex align-items-center gap-2 flex-wrap" style="border:1px solid var(--tp-border-primary); background:#f8f7f4;">
+        <span class="text-muted">Anyone with this link can view (not edit) your wishlist:</span>
+        <a [href]="shareUrl()" target="_blank" rel="noopener" class="fw-semibold text-truncate" style="max-width: 320px;">{{ shareUrl() }}</a>
+      </div>
+    }
 
     @if (loading()) {
       <p class="text-muted">Loading...</p>
@@ -57,6 +70,8 @@ export class WishlistComponent implements OnInit {
   private wishlistSvc = inject(WishlistService);
   items = signal<WishlistItem[]>([]);
   loading = signal(true);
+  shareUrl = signal<string | null>(null);
+  shareCopied = signal(false);
 
   ngOnInit(): void {
     this.wishlistSvc.list().subscribe({
@@ -68,5 +83,25 @@ export class WishlistComponent implements OnInit {
   remove(productId: string): void {
     this.wishlistSvc.remove(productId).subscribe();
     this.items.update((list) => list.filter((i) => i.productId !== productId));
+  }
+
+  /** Fetches the share link once, shows it inline, and copies it to the clipboard - a second
+   * click (once shareUrl is already set) just re-copies rather than re-fetching, since the
+   * link is deterministic and won't have changed. */
+  share(): void {
+    if (this.shareUrl()) {
+      this.copyToClipboard(this.shareUrl()!);
+      return;
+    }
+    this.wishlistSvc.getShareLink().subscribe({
+      next: (link) => { this.shareUrl.set(link.url); this.copyToClipboard(link.url); }
+    });
+  }
+
+  private copyToClipboard(url: string): void {
+    navigator.clipboard?.writeText(url).then(() => {
+      this.shareCopied.set(true);
+      setTimeout(() => this.shareCopied.set(false), 2000);
+    });
   }
 }

@@ -7,9 +7,14 @@ import { environment } from '../../../../environments/environment';
 interface DailySalesPoint { date: string; revenue: number; orders: number; }
 interface TopProduct { productName: string; unitsSold: number; revenue: number; }
 interface OrderStatusCount { status: string; count: number; }
+interface GuestVsSignedIn {
+  guestOrders: number; guestRevenue: number; guestAvgOrderValue: number;
+  signedInOrders: number; signedInRevenue: number; signedInAvgOrderValue: number;
+}
 interface DashboardSummary {
   days: number; totalRevenue: number; orderCount: number; avgOrderValue: number;
   daily: DailySalesPoint[]; topProducts: TopProduct[]; statusBreakdown: OrderStatusCount[];
+  checkoutMix: GuestVsSignedIn;
 }
 interface RangeOption { key: string; label: string; shortLabel: string; days: number; }
 
@@ -145,6 +150,31 @@ interface RangeOption { key: string; label: string; shortLabel: string; days: nu
           }
         </tbody>
       </table>
+    </div>
+    <h2 class="fs-5 mb-3">Guest vs signed-in checkout</h2>
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <div class="tfa-card rounded-3 p-3 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="fs-6 mb-0">Guest checkout</h3>
+            <span class="badge bg-secondary">{{ s.checkoutMix.guestOrders }} orders</span>
+          </div>
+          <p class="small text-muted mb-1">First-time buyers who never set a password - bought via OTP only.</p>
+          <div class="d-flex justify-content-between small"><span>Revenue</span><span class="fw-semibold">&#8377;{{ s.checkoutMix.guestRevenue | number:'1.0-0' }}</span></div>
+          <div class="d-flex justify-content-between small"><span>Avg order value</span><span class="fw-semibold">&#8377;{{ s.checkoutMix.guestAvgOrderValue | number:'1.0-0' }}</span></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="tfa-card rounded-3 p-3 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h3 class="fs-6 mb-0">Signed-in checkout</h3>
+            <span class="badge bg-secondary">{{ s.checkoutMix.signedInOrders }} orders</span>
+          </div>
+          <p class="small text-muted mb-1">Returning customers, or anyone who's set a password on their account.</p>
+          <div class="d-flex justify-content-between small"><span>Revenue</span><span class="fw-semibold">&#8377;{{ s.checkoutMix.signedInRevenue | number:'1.0-0' }}</span></div>
+          <div class="d-flex justify-content-between small"><span>Avg order value</span><span class="fw-semibold">&#8377;{{ s.checkoutMix.signedInAvgOrderValue | number:'1.0-0' }}</span></div>
+        </div>
+      </div>
     </div>
     } @else if (!loadingSummary()) {
       <p class="text-muted">No data to show.</p>

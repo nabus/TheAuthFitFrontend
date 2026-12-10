@@ -28,7 +28,11 @@ import { WishlistService } from '../../../core/services/wishlist.service';
         <i [class]="saved() ? 'bi bi-heart-fill' : 'bi bi-heart'"></i>
       </button>
       @if (product.isBestseller) { <span class="tfa-pc-bestseller">Bestseller</span> }
-      @if (!product.inStock) { <span class="tfa-pc-oos">Out of stock</span> }
+      @if (!product.inStock) {
+        <span class="tfa-pc-oos">Out of stock</span>
+      } @else if (lowStockLabel()) {
+        <span class="tfa-pc-low-stock">{{ lowStockLabel() }}</span>
+      }
       @if (product.reviewCount) {
         <span class="tfa-pc-rating">
           <i class="bi bi-star-fill"></i> {{ product.averageRating }} <span class="tfa-pc-rating-sep">|</span> {{ product.reviewCount }}
@@ -87,6 +91,14 @@ import { WishlistService } from '../../../core/services/wishlist.service';
       background: rgba(28,27,23,0.75);
       padding: 0.2rem 0.5rem;
     }
+    .tfa-pc-low-stock {
+      position: absolute; left: 0.75rem; bottom: 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #fff;
+      background: #C0392B;
+      padding: 0.2rem 0.5rem;
+    }
     .tfa-pc-bestseller {
       position: absolute; left: 0.75rem; top: 0.75rem;
       font-size: 0.7rem;
@@ -130,7 +142,7 @@ import { WishlistService } from '../../../core/services/wishlist.service';
       .tfa-pc-brand { font-size: 0.68rem; margin-bottom: 0.1rem; }
       .tfa-pc-name { font-size: 0.8rem; margin-bottom: 0.2rem; }
       .tfa-pc-price { font-size: 0.82rem; }
-      .tfa-pc-oos { font-size: 0.65rem; left: 0.5rem; bottom: 0.5rem; padding: 0.15rem 0.4rem; }
+      .tfa-pc-oos, .tfa-pc-low-stock { font-size: 0.65rem; left: 0.5rem; bottom: 0.5rem; padding: 0.15rem 0.4rem; }
       .tfa-pc-rating { font-size: 0.68rem; right: 0.5rem; bottom: 0.5rem; padding: 0.15rem 0.4rem; }
       .tfa-pc-bestseller { font-size: 0.6rem; left: 0.5rem; top: 0.5rem; padding: 0.2rem 0.4rem; }
       .tfa-pc-wish { width: 24px; height: 24px; font-size: 0.78rem; right: 0.4rem; top: 0.4rem; }
@@ -141,12 +153,24 @@ export class ProductCardComponent {
   @Input({ required: true }) product!: ProductListItem;
   placeholderImg = 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=600&q=80';
 
+  // Below this many units left (summed across every active variant), the card nudges toward
+  // urgency instead of just saying "In stock" - chosen to be rare enough to feel meaningful
+  // rather than showing up on half the catalogue.
+  private static readonly LOW_STOCK_THRESHOLD = 10;
+
   private auth = inject(AuthService);
   private wishlistSvc = inject(WishlistService);
   private router = inject(Router);
 
   saved(): boolean {
     return this.wishlistSvc.isSaved(this.product.id);
+  }
+
+  /** null when stock is healthy (or the product is already shown as Out of stock) - only
+   * returns a label once remaining stock is low enough to be worth flagging. */
+  lowStockLabel(): string | null {
+    const qty = this.product.totalStockQty;
+    return qty > 0 && qty <= ProductCardComponent.LOW_STOCK_THRESHOLD ? `Only ${qty} left` : null;
   }
 
   /** Stops the card's own routerLink navigation so tapping the heart doesn't also open the PDP. */

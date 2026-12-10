@@ -15,6 +15,8 @@ interface AdminReturnRequest {
   pickupStatus: string; pickupAwbCode?: string; pickupCourierName?: string;
   pickupScheduledAt?: string; pickupError?: string;
   schedulingPickup?: boolean; markingPickedUp?: boolean;
+  type: 'RETURN' | 'EXCHANGE'; exchangeToSize?: string; exchangeToColor?: string;
+  exchangeToVariantId?: string; completingExchange?: boolean; exchangeError?: string;
 }
 
 @Component({
@@ -54,10 +56,16 @@ interface AdminReturnRequest {
       <div class="tfa-card rounded-3 p-3">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
           <div>
-            <div class="fw-semibold">{{ r.productName }}</div>
+            <div class="fw-semibold">
+              {{ r.productName }}
+              @if (r.type === 'EXCHANGE') { <span class="badge bg-info text-dark ms-1">Exchange</span> }
+            </div>
             <div class="small text-muted">
               {{ r.size }} {{ r.color ? '· ' + r.color : '' }} &middot; Order {{ r.orderNumber }}
             </div>
+            @if (r.type === 'EXCHANGE') {
+              <div class="small text-muted">Exchanging for: <strong>{{ r.exchangeToSize }} {{ r.exchangeToColor ? '· ' + r.exchangeToColor : '' }}</strong></div>
+            }
             <div class="small text-muted">{{ r.customerName }} &middot; {{ r.customerPhone }} &middot; {{ r.createdAt | date:'medium' }}</div>
           </div>
           <span class="badge"
@@ -87,7 +95,7 @@ interface AdminReturnRequest {
               <option value="PENDING">Pending</option>
               <option value="APPROVED">Approved</option>
               <option value="REJECTED">Rejected</option>
-              <option value="COMPLETED">Completed</option>
+              <option value="COMPLETED" [disabled]="r.type === 'EXCHANGE'">Completed{{ r.type === 'EXCHANGE' ? ' (use exchange action below)' : '' }}</option>
             </select>
           </div>
           <div class="col-md-6">
@@ -128,7 +136,28 @@ interface AdminReturnRequest {
           </div>
         }
 
-        @if (r.refundId) {
+        @if (r.type === 'EXCHANGE') {
+          @if (r.status === 'COMPLETED') {
+            <div class="small text-success mt-2">
+              <i class="bi bi-check-circle-fill"></i>
+              Exchanged for {{ r.exchangeToSize }} {{ r.exchangeToColor ? '· ' + r.exchangeToColor : '' }}
+            </div>
+          } @else if (r.status === 'APPROVED') {
+            <div class="row g-2 align-items-center mt-2 pt-2 border-top">
+              <div class="col-md-8">
+                <span class="small text-muted">Swaps this line to {{ r.exchangeToSize }} {{ r.exchangeToColor ? '· ' + r.exchangeToColor : '' }} and moves stock between the two variants.</span>
+              </div>
+              <div class="col-md-4">
+                <button class="btn btn-sm btn-outline-success w-100" [disabled]="r.completingExchange" (click)="completeExchange(r)">
+                  {{ r.completingExchange ? 'Processing...' : 'Complete exchange' }}
+                </button>
+              </div>
+              @if (r.exchangeError) {
+                <div class="col-12 small text-danger">{{ r.exchangeError }}</div>
+              }
+            </div>
+          }
+        } @else if (r.refundId) {
           <div class="small text-success mt-2">
             <i class="bi bi-check-circle-fill"></i>
             Refunded Rs. {{ r.refundedAmount | number:'1.2-2' }} on {{ r.refundedAt | date:'medium' }}
@@ -286,6 +315,23 @@ export class AdminReturnsComponent implements OnInit, OnDestroy {
         this.toastr.error(err?.error?.message ?? 'Could not update pickup status. Please try again.');
       }
     });
+  }
+
+  completeExchange(r: AdminReturnRequest): void {
+    r.exchangeError = undefined;
+    r.completingExchange = true;
+    this.http.post<{ size?: string; color?: string }>(`${environment.apiBaseUrl}/admin/returns/${r.id}/complete-exchange`, {})
+      .subscribe({
+        next: () => {
+          r.completingExchange = false;
+          this.toastr.success('Exchange completed');
+          this.load();
+        },
+        error: (err) => {
+          r.completingExchange = false;
+          r.exchangeError = err?.error?.message ?? 'Could not complete this exchange. Please try again.';
+        }
+      });
   }
 
   issueRefund(r: AdminReturnRequest): void {

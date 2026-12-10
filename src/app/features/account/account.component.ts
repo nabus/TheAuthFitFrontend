@@ -42,6 +42,7 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
         <a routerLink="/account/profile" class="btn btn-sm tfa-account-btn">Edit profile</a>
         <a routerLink="/account/wishlist" class="btn btn-sm tfa-account-btn">My wishlist</a>
         <a routerLink="/account/refer" class="btn btn-sm tfa-account-btn">Refer & earn</a>
+        <a routerLink="/account/loyalty" class="btn btn-sm tfa-account-btn">My loyalty points</a>
         <a routerLink="/returns" class="btn btn-sm tfa-account-btn">Request a return</a>
         <button class="btn btn-sm tfa-account-btn tfa-signout-desktop" (click)="logout()">
           <i class="bi bi-box-arrow-right"></i> Sign out

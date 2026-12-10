@@ -26,6 +26,9 @@ export interface ProductListItem {
   averageRating?: number;
   reviewCount?: number;
   isBestseller?: boolean;
+  /** Sum of active-variant stock across the whole product - only used to drive the "Only N
+   * left" urgency badge below a low-stock threshold, never shown as an exact number elsewhere. */
+  totalStockQty: number;
 }
 
 export interface ProductImage {
@@ -44,6 +47,11 @@ export interface ProductVariant {
   price: number;
   stockQty: number;
   isActive: boolean;
+  /** When true, this variant can still be added to cart/checkout at stockQty <= 0 - the
+   * product page shows a "Pre-order" button (with preorderEta, if set) instead of "Out of
+   * stock". See CartController/OrdersController for the matching backend gate. */
+  allowPreorder: boolean;
+  preorderEta?: string;
 }
 
 export interface ProductDetail {
@@ -114,11 +122,19 @@ export interface LookupValue {
   swatchHex?: string;
 }
 
+/** A brand actually represented among products in the current category/search context -
+ * unlike LookupValue, a brand has no code/sortOrder/swatch, just an id and display name. */
+export interface BrandOption {
+  id: number;
+  name: string;
+}
+
 export interface ProductFilterOptions {
   minPrice: number;
   maxPrice: number;
   colors: LookupValue[];
   sizes: LookupValue[];
+  brands: BrandOption[];
 }
 
 export interface SearchMatch {
@@ -155,6 +171,16 @@ export interface ReturnableOrderItem {
   lineTotal: number;
   placedAt: string;
   alreadyRequested: boolean;
+  productId: string;
+  variantId: string;
+}
+
+export interface ExchangeVariantOption {
+  variantId: string;
+  size?: string;
+  color?: string;
+  stockQty: number;
+  allowPreorder: boolean;
 }
 
 export interface ReturnRequestSummary {
@@ -172,6 +198,9 @@ export interface ReturnRequestSummary {
   pickupAwbCode?: string;
   pickupCourierName?: string;
   pickupScheduledAt?: string;
+  type: 'RETURN' | 'EXCHANGE';
+  exchangeToSize?: string;
+  exchangeToColor?: string;
 }
 
 export type ReturnReason =
@@ -242,6 +271,20 @@ export interface AdminReferralBankDetail {
 
 // --- Wishlist -----------------------------------------------------------------
 
+export interface WishlistShareLink {
+  token: string;
+  url: string;
+}
+
+export interface ProductQuestion {
+  id: string;
+  questionText: string;
+  answerText?: string;
+  askedByName: string;
+  createdAt: string;
+  answeredAt?: string;
+}
+
 export interface WishlistItem {
   productId: string;
   name: string;
@@ -251,4 +294,151 @@ export interface WishlistItem {
   discountPrice?: number;
   inStock: boolean;
   createdAt: string;
+}
+
+// --- Loyalty points ----------------------------------------------------------------
+
+export interface LoyaltyBalance {
+  balance: number;
+  pointValue: number;
+  minRedeem: number;
+  earnDivisor: number;
+}
+
+export interface LoyaltyTransaction {
+  id: number;
+  type: 'EARNED' | 'REDEEMED' | 'ADJUSTED';
+  points: number;
+  description?: string;
+  createdAt: string;
+  orderNumber?: string;
+}
+
+// --- Gift cards / store credit ------------------------------------------------------
+
+export interface GiftCardBalance {
+  found: boolean;
+  code?: string;
+  balance: number;
+  status?: 'PENDING_PAYMENT' | 'ACTIVE' | 'DISABLED';
+  expiresAt?: string;
+}
+
+export interface GiftCardTransaction {
+  id: number;
+  type: 'ISSUED' | 'REDEEMED' | 'REFUNDED' | 'ADJUSTED';
+  amount: number;
+  description?: string;
+  createdAt: string;
+  orderNumber?: string;
+}
+
+export interface AdminGiftCardListItem {
+  id: string;
+  code: string;
+  initialValue: number;
+  balance: number;
+  status: 'PENDING_PAYMENT' | 'ACTIVE' | 'DISABLED';
+  recipientEmail?: string;
+  recipientName?: string;
+  purchasedByPhone?: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+// --- Newsletter / marketing campaigns ------------------------------------------------
+
+export interface AdminNewsletterSubscriber {
+  id: string;
+  email: string;
+  status: 'SUBSCRIBED' | 'UNSUBSCRIBED';
+  subscribedAt: string;
+  unsubscribedAt?: string;
+}
+
+export interface AdminCampaignListItem {
+  id: string;
+  subject: string;
+  audience: 'SUBSCRIBERS' | 'ALL_CUSTOMERS';
+  status: 'DRAFT' | 'SENDING' | 'SENT';
+  recipientCount: number;
+  failedCount: number;
+  createdAt: string;
+  sentAt?: string;
+}
+
+export interface AdminCampaignDetail extends AdminCampaignListItem {
+  body: string;
+}
+
+// --- Blog / lookbook CMS --------------------------------------------------------------
+
+export interface BlogPostListItem {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt?: string;
+  coverImageUrl?: string;
+  category: 'BLOG' | 'LOOKBOOK';
+  authorName?: string;
+  publishedAt?: string;
+}
+
+export interface BlogPostDetail extends BlogPostListItem {
+  body: string;
+  tags?: string;
+}
+
+export interface AdminBlogPostListItem {
+  id: string;
+  title: string;
+  slug: string;
+  category: 'BLOG' | 'LOOKBOOK';
+  status: 'DRAFT' | 'PUBLISHED';
+  createdAt: string;
+  updatedAt: string;
+  publishedAt?: string;
+}
+
+export interface AdminBlogPostDetail extends AdminBlogPostListItem {
+  excerpt?: string;
+  body: string;
+  coverImageUrl?: string;
+  authorName?: string;
+  tags?: string;
+}
+
+// --- Feature flags / A/B testing ------------------------------------------------------
+
+export interface FeatureFlagEvaluation {
+  key: string;
+  variant: string;
+  enabled: boolean;
+}
+
+export interface AdminFeatureFlagListItem {
+  id: string;
+  key: string;
+  description?: string;
+  enabled: boolean;
+  /** Comma-separated, parallel to weights, e.g. "control,variant-a" / "50,50" - edited as plain
+   * text in the admin UI rather than a repeater, since a flag rarely has more than 2-3 variants. */
+  variants: string;
+  weights: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FeatureFlagVariantStat {
+  variant: string;
+  assignments: number;
+  exposures: number;
+  conversions: number;
+  conversionRate: number;
+}
+
+export interface AdminFeatureFlagStats {
+  id: string;
+  key: string;
+  variants: FeatureFlagVariantStat[];
 }

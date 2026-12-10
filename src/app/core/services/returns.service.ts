@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../models/models';
+import { ExchangeVariantOption, ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../models/models';
 
 @Injectable({ providedIn: 'root' })
 export class ReturnsService {
@@ -12,9 +12,14 @@ export class ReturnsService {
     return this.http.get<ReturnableOrderItem[]>(`${environment.apiBaseUrl}/returns/returnable-items`);
   }
 
-  create(orderId: string, orderItemId: string, reason: ReturnReason, description?: string): Observable<{ id: string; message: string }> {
+  exchangeOptions(orderItemId: string): Observable<ExchangeVariantOption[]> {
+    return this.http.get<ExchangeVariantOption[]>(`${environment.apiBaseUrl}/returns/exchange-options/${orderItemId}`);
+  }
+
+  create(orderId: string, orderItemId: string, reason: ReturnReason, description?: string,
+         type: 'RETURN' | 'EXCHANGE' = 'RETURN', exchangeToVariantId?: string): Observable<{ id: string; message: string }> {
     return this.http.post<{ id: string; message: string }>(`${environment.apiBaseUrl}/returns`, {
-      orderId, orderItemId, reason, description
+      orderId, orderItemId, reason, description, type, exchangeToVariantId
     });
   }
 

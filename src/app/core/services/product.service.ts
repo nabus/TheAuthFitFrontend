@@ -11,11 +11,13 @@ export class ProductService {
   list(params: {
     category?: string; search?: string; page?: number;
     minPrice?: number; maxPrice?: number; colorIds?: number[]; sizeIds?: number[];
+    brandIds?: number[]; minRating?: number;
   } = {}): Observable<ProductListItem[]> {
-    const { colorIds, sizeIds, ...rest } = params;
+    const { colorIds, sizeIds, brandIds, ...rest } = params;
     const flat: Record<string, string | number> = { ...rest };
     if (colorIds && colorIds.length) flat['colors'] = colorIds.join(',');
     if (sizeIds && sizeIds.length) flat['sizes'] = sizeIds.join(',');
+    if (brandIds && brandIds.length) flat['brands'] = brandIds.join(',');
 
     let query = '';
     const parts = Object.entries(flat).filter(([, v]) => v !== undefined && v !== '');

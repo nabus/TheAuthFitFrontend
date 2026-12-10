@@ -6,6 +6,8 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CartService } from '../../core/services/cart.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ReferralService } from '../../core/services/referral.service';
+import { LoyaltyService } from '../../core/services/loyalty.service';
+import { LoyaltyBalance } from '../../core/models/models';
 import { environment } from '../../../environments/environment';
 import { SearchableSelectComponent } from '../../core/components/searchable-select.component';
 import { INDIAN_STATES_AND_UTS } from '../../core/utils/indian-states';
@@ -152,6 +154,44 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
     </div>
 
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+      <h2 class="fs-5 mb-3">Gift card <span class="small text-muted fw-normal">(optional)</span></h2>
+      <div class="d-flex align-items-center gap-2" style="max-width: 320px;">
+        <input class="form-control" placeholder="Gift card code" name="giftCardCode" [(ngModel)]="giftCardCode"
+               style="text-transform: uppercase;" />
+        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="applyGiftCard()">Apply</button>
+      </div>
+      @if (quote(); as q) {
+        @if ((q.giftCardAmountRedeemed ?? 0) > 0) {
+          <p class="small text-success mt-2 mb-0">
+            Applied &#8377;{{ q.giftCardAmountRedeemed | number:'1.2-2' }} from this gift card
+            (remaining balance: &#8377;{{ ((q.giftCardBalance ?? 0) - (q.giftCardAmountRedeemed ?? 0)) | number:'1.2-2' }}).
+          </p>
+        }
+      }
+    </div>
+
+    @if (loyaltyBalance(); as lb) {
+      @if (lb.balance >= lb.minRedeem) {
+        <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+          <h2 class="fs-5 mb-3">Use your loyalty points <span class="small text-muted fw-normal">(optional)</span></h2>
+          <p class="small text-muted mb-2">You have {{ lb.balance }} points, worth &#8377;{{ (lb.balance * lb.pointValue) | number:'1.2-2' }}.</p>
+          <div class="d-flex align-items-center gap-2" style="max-width: 320px;">
+            <input type="number" class="form-control" [min]="0" [max]="lb.balance" [step]="lb.minRedeem"
+                   [ngModel]="pointsToRedeem" (ngModelChange)="onPointsToRedeemChange($event)" placeholder="0" />
+            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="onPointsToRedeemChange(lb.balance)">Use max</button>
+          </div>
+          @if (quote(); as q) {
+            @if ((q.pointsRedeemed ?? 0) > 0 && (q.pointsRedeemed ?? 0) !== (pointsToRedeem ?? 0)) {
+              <p class="small text-muted mt-2 mb-0">Only {{ q.pointsRedeemed }} points were applied (redemption is capped per order).</p>
+            }
+          }
+        </div>
+      } @else {
+        <p class="small text-muted mb-4">You have {{ lb.balance }} loyalty points - earn {{ lb.minRedeem - lb.balance }} more to redeem them at checkout.</p>
+      }
+    }
+
+    <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
       <h2 class="fs-5 mb-3">Payment method</h2>
       <p class="text-muted small mb-0">You'll choose UPI, card, netbanking, or wallet on the next screen via Razorpay's secure checkout.</p>
     </div>
@@ -169,9 +209,21 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
         <div style="display:grid; grid-template-columns: 1fr auto; row-gap: 0.4rem; column-gap: 1rem;">
           <span>Subtotal</span><span class="text-end">&#8377;{{ q.subtotal | number:'1.2-2' }}</span>
           <span class="small text-muted" style="grid-column: 1 / -1;">(Inclusive of GST: &#8377;{{ q.tax | number:'1.2-2' }})</span>
-          @if (q.discount > 0) {
+          @if ((q.discount - (q.bundleDiscountAmount ?? 0) - (q.pointsDiscountAmount ?? 0) - (q.giftCardAmountRedeemed ?? 0)) > 0) {
             <span class="text-success">{{ q.firstOrderApplied ? 'First order offer (' + q.firstOrderPercent + '%)' : 'Discount' }}</span>
-            <span class="text-end text-success">-&#8377;{{ q.discount | number:'1.2-2' }}</span>
+            <span class="text-end text-success">-&#8377;{{ (q.discount - (q.bundleDiscountAmount ?? 0) - (q.pointsDiscountAmount ?? 0) - (q.giftCardAmountRedeemed ?? 0)) | number:'1.2-2' }}</span>
+          }
+          @if ((q.bundleDiscountAmount ?? 0) > 0) {
+            <span class="text-success">Bundle discount ({{ q.bundleDiscountPercent }}% off)</span>
+            <span class="text-end text-success">-&#8377;{{ q.bundleDiscountAmount | number:'1.2-2' }}</span>
+          }
+          @if ((q.pointsDiscountAmount ?? 0) > 0) {
+            <span class="text-success">Loyalty points ({{ q.pointsRedeemed }} pts)</span>
+            <span class="text-end text-success">-&#8377;{{ q.pointsDiscountAmount | number:'1.2-2' }}</span>
+          }
+          @if ((q.giftCardAmountRedeemed ?? 0) > 0) {
+            <span class="text-success">Gift card</span>
+            <span class="text-end text-success">-&#8377;{{ q.giftCardAmountRedeemed | number:'1.2-2' }}</span>
           }
           <span>Shipping</span><span class="text-end text-success">Free</span>
           <hr class="my-2" style="grid-column: 1 / -1;" />
@@ -205,12 +257,17 @@ export class CheckoutComponent implements OnInit {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private referral = inject(ReferralService);
+  private loyalty = inject(LoyaltyService);
 
   placing = signal(false);
   error = signal('');
   couponCode: string | null = null;
   referralCode: string | null = null;
-  quote = signal<{ subtotal: number; discount: number; shipping: number; tax: number; total: number; firstOrderApplied?: boolean; firstOrderPercent?: number } | null>(null);
+  quote = signal<{ subtotal: number; discount: number; shipping: number; tax: number; total: number; firstOrderApplied?: boolean; firstOrderPercent?: number; bundleDiscountAmount?: number; bundleDiscountPercent?: number; pointsRedeemed?: number; pointsDiscountAmount?: number; loyaltyBalance?: number; giftCardAmountRedeemed?: number; giftCardBalance?: number } | null>(null);
+  loyaltyBalance = signal<LoyaltyBalance | null>(null);
+  pointsToRedeem: number | null = null;
+  private pointsDebounce: ReturnType<typeof setTimeout> | undefined;
+  giftCardCode: string | null = null;
 
   // Buy Now (product-detail's buyNow()) passes its own throwaway cart session here instead
   // of letting checkout default to the shopper's real cart.sessionId - see sessionId below.
@@ -277,12 +334,31 @@ export class CheckoutComponent implements OnInit {
     // last 7 days; the shopper can still clear or overwrite it before paying.
     this.referralCode = this.referral.getStoredCode();
     this.couponCode = this.route.snapshot.queryParamMap.get('coupon');
-    const q = this.couponCode ? `?coupon=${encodeURIComponent(this.couponCode)}` : '';
+    this.fetchQuote();
+    this.loyalty.balance().subscribe((b) => this.loyaltyBalance.set(b));
+    this.loadRazorpayScript();
+  }
+
+  fetchQuote(): void {
+    const params = new URLSearchParams();
+    if (this.couponCode) params.set('coupon', this.couponCode);
+    if (this.pointsToRedeem) params.set('pointsToRedeem', String(this.pointsToRedeem));
+    if (this.giftCardCode?.trim()) params.set('giftCardCode', this.giftCardCode.trim());
+    const q = params.toString() ? `?${params.toString()}` : '';
     this.http.get<any>(`${environment.apiBaseUrl}/orders/quote/${this.sessionId}${q}`).subscribe({
-      next: (r) => this.quote.set(r),
+      next: (r) => { this.quote.set(r); this.error.set(''); },
       error: (err) => this.error.set(typeof err?.error === 'string' ? err.error : '')
     });
-    this.loadRazorpayScript();
+  }
+
+  onPointsToRedeemChange(value: number | null): void {
+    this.pointsToRedeem = value;
+    clearTimeout(this.pointsDebounce);
+    this.pointsDebounce = setTimeout(() => this.fetchQuote(), 350);
+  }
+
+  applyGiftCard(): void {
+    this.fetchQuote();
   }
 
   private loadRazorpayScript(): void {
@@ -462,7 +538,8 @@ export class CheckoutComponent implements OnInit {
     const proceed = (addressId: string) => {
       this.http.post<CreateOrderResponse>(
         `${environment.apiBaseUrl}/orders/checkout/${this.sessionId}`,
-        { addressId, couponCode: this.couponCode, paymentMethod: 'RAZORPAY', referralCode: this.referralCode?.trim() || null }
+        { addressId, couponCode: this.couponCode, paymentMethod: 'RAZORPAY', referralCode: this.referralCode?.trim() || null,
+          pointsToRedeem: this.pointsToRedeem || 0, giftCardCode: this.giftCardCode?.trim() || null }
       ).subscribe({
         next: (order) => this.launchRazorpay(order),
         error: (err) => { this.placing.set(false); this.error.set(err?.error?.message ?? err?.error ?? 'Could not create order.'); }

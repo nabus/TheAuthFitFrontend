@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
 import { ReturnsService } from '../../core/services/returns.service';
 import { UploadService } from '../../core/services/upload.service';
-import { ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../../core/models/models';
+import { ExchangeVariantOption, ReturnableOrderItem, ReturnReason, ReturnRequestSummary } from '../../core/models/models';
 import { statusBadgeClass } from '../../core/utils/status-badge';
 
 const MAX_RETURN_PHOTOS = 4;
@@ -74,6 +74,37 @@ const REASONS: { value: ReturnReason; label: string }[] = [
           <button class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="selectedItem.set(null)">Change item</button>
         </div>
 
+        <label class="form-label small mb-1">What would you like?</label>
+        <div class="d-flex gap-2 mb-3">
+          <button type="button" class="btn btn-sm flex-fill" [class.tfa-btn-accent]="requestType() === 'RETURN'"
+                  [class.btn-outline-secondary]="requestType() !== 'RETURN'" (click)="setRequestType('RETURN')">
+            Return &amp; refund
+          </button>
+          <button type="button" class="btn btn-sm flex-fill" [class.tfa-btn-accent]="requestType() === 'EXCHANGE'"
+                  [class.btn-outline-secondary]="requestType() !== 'EXCHANGE'" (click)="setRequestType('EXCHANGE')">
+            Exchange for a different size/color
+          </button>
+        </div>
+
+        @if (requestType() === 'EXCHANGE') {
+          <label class="form-label small mb-1">Exchange for</label>
+          @if (loadingExchangeOptions()) {
+            <p class="small text-muted mb-3">Loading available sizes/colors...</p>
+          } @else if (exchangeOptions().length === 0) {
+            <p class="small text-muted mb-3">No other size/color is currently available for this product.</p>
+          } @else {
+            <select class="form-select mb-3" [(ngModel)]="exchangeToVariantId">
+              <option [ngValue]="null" disabled>Choose a size/color...</option>
+              @for (opt of exchangeOptions(); track opt.variantId) {
+                <option [value]="opt.variantId" [disabled]="opt.stockQty <= 0 && !opt.allowPreorder">
+                  {{ opt.size }} {{ opt.color ? '· ' + opt.color : '' }}
+                  {{ opt.stockQty <= 0 && !opt.allowPreorder ? '(out of stock)' : (opt.stockQty <= 0 && opt.allowPreorder ? '(pre-order)' : '') }}
+                </option>
+              }
+            </select>
+          }
+        }
+
         <label class="form-label small mb-1">Reason</label>
         <select class="form-select mb-3" [(ngModel)]="reason">
           @for (r of reasons; track r.value) { <option [value]="r.value">{{ r.label }}</option> }
@@ -122,10 +153,16 @@ const REASONS: { value: ReturnReason; label: string }[] = [
           <div class="rounded-3 p-3" style="border:1px solid var(--tp-border-primary);">
             <div class="d-flex justify-content-between align-items-center">
               <div>
-                <div class="fw-semibold">{{ r.productName }}</div>
+                <div class="fw-semibold">
+                  {{ r.productName }}
+                  @if (r.type === 'EXCHANGE') { <span class="badge bg-info text-dark ms-1">Exchange</span> }
+                </div>
                 <div class="small text-muted">
                   {{ r.size }} {{ r.color ? '· ' + r.color : '' }} &middot; Order {{ r.orderNumber }} &middot; {{ r.createdAt | date:'mediumDate' }}
                 </div>
+                @if (r.type === 'EXCHANGE' && (r.exchangeToSize || r.exchangeToColor)) {
+                  <div class="small text-muted">Exchanging for: {{ r.exchangeToSize }} {{ r.exchangeToColor ? '· ' + r.exchangeToColor : '' }}</div>
+                }
                 @if (r.photoUrls && r.photoUrls.length > 0) {
                   <div class="d-flex flex-wrap gap-2 mt-2">
                     @for (url of r.photoUrls; track url) {
@@ -182,6 +219,11 @@ export class ReturnsComponent implements OnInit {
   reason: ReturnReason = 'FAULTY';
   description = '';
 
+  requestType = signal<'RETURN' | 'EXCHANGE'>('RETURN');
+  exchangeOptions = signal<ExchangeVariantOption[]>([]);
+  loadingExchangeOptions = signal(false);
+  exchangeToVariantId: string | null = null;
+
   ngOnInit(): void {
     this.load();
   }
@@ -207,7 +249,22 @@ export class ReturnsComponent implements OnInit {
     this.reason = 'FAULTY';
     this.description = '';
     this.submitError.set('');
+    this.requestType.set('RETURN');
+    this.exchangeOptions.set([]);
+    this.exchangeToVariantId = null;
     this.clearPhotos();
+  }
+
+  setRequestType(type: 'RETURN' | 'EXCHANGE'): void {
+    this.requestType.set(type);
+    const item = this.selectedItem();
+    if (type === 'EXCHANGE' && item && this.exchangeOptions().length === 0) {
+      this.loadingExchangeOptions.set(true);
+      this.returnsService.exchangeOptions(item.orderItemId).subscribe({
+        next: (options) => { this.exchangeOptions.set(options); this.loadingExchangeOptions.set(false); },
+        error: () => this.loadingExchangeOptions.set(false)
+      });
+    }
   }
 
   onPhotosSelected(event: Event): void {
@@ -240,10 +297,17 @@ export class ReturnsComponent implements OnInit {
   submit(): void {
     const item = this.selectedItem();
     if (!item) return;
+
+    if (this.requestType() === 'EXCHANGE' && !this.exchangeToVariantId) {
+      this.submitError.set('Choose a size/color to exchange into.');
+      return;
+    }
+
     this.submitting.set(true);
     this.submitError.set('');
 
-    this.returnsService.create(item.orderId, item.orderItemId, this.reason, this.description || undefined).subscribe({
+    this.returnsService.create(item.orderId, item.orderItemId, this.reason, this.description || undefined,
+      this.requestType(), this.requestType() === 'EXCHANGE' ? this.exchangeToVariantId! : undefined).subscribe({
       next: (res) => this.uploadPhotosThenFinish(res.id),
       error: (err) => {
         this.submitting.set(false);

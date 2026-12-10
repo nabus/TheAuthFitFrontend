@@ -18,7 +18,7 @@ interface ImageForm {
   colorLookupId?: number; uploading?: boolean; error?: string; warning?: string;
   width?: number; height?: number;
 }
-interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: number; variantSku: string; priceOverride?: number; stockQty: number; reorderLevel: number; }
+interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: number; variantSku: string; priceOverride?: number; stockQty: number; reorderLevel: number; allowPreorder?: boolean; preorderEta?: string; }
 
 /**
  * Add AND edit products - sizes/colors come from master data (lookup values), not free
@@ -135,6 +135,15 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
           <div class="col-md-2"><input class="form-control form-control-sm" type="number" placeholder="Stock qty" [(ngModel)]="v.stockQty" /></div>
           <div class="col-md-2"><input class="form-control form-control-sm" type="number" placeholder="Reorder level" [(ngModel)]="v.reorderLevel" /></div>
           <div class="col-md-2"><button class="btn btn-sm text-danger" (click)="removeVariant($index)">Remove</button></div>
+          <div class="col-md-3">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" [id]="'preorder-' + $index" [(ngModel)]="v.allowPreorder" />
+              <label class="form-check-label small" [for]="'preorder-' + $index">Allow pre-order when out of stock</label>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <input class="form-control form-control-sm" placeholder="Pre-order ETA, e.g. Ships in 2-3 weeks" [(ngModel)]="v.preorderEta" />
+          </div>
         </div>
       }
       <button class="btn btn-sm tfa-btn-outline mb-3" (click)="addVariant()">+ Add variant</button>
@@ -355,7 +364,8 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       this.variants = p.variants.map((v: any) => ({
         id: v.id, sizeLookupId: v.sizeLookupId ?? undefined, colorLookupId: v.colorLookupId ?? undefined,
         variantSku: v.variantSku, priceOverride: v.priceOverride ?? undefined,
-        stockQty: v.stockQty, reorderLevel: v.reorderLevel
+        stockQty: v.stockQty, reorderLevel: v.reorderLevel,
+        allowPreorder: v.allowPreorder ?? false, preorderEta: v.preorderEta ?? undefined
       }));
       this.showForm = true;
       this.saveError.set('');
@@ -392,7 +402,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
 
   addImage(): void { this.images.push({}); }
   removeImage(index: number): void { this.images.splice(index, 1); }
-  addVariant(): void { this.variants.push({ variantSku: '', stockQty: 0, reorderLevel: 5 }); }
+  addVariant(): void { this.variants.push({ variantSku: '', stockQty: 0, reorderLevel: 5, allowPreorder: false }); }
   removeVariant(index: number): void { this.variants.splice(index, 1); }
 
   hasUploadsInFlight(): boolean {
@@ -447,7 +457,8 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       variants: this.variants.map((v) => ({
         id: v.id ?? null, sizeLookupId: v.sizeLookupId ?? null, colorLookupId: v.colorLookupId ?? null,
         variantSku: v.variantSku, priceOverride: v.priceOverride ?? null,
-        stockQty: v.stockQty, reorderLevel: v.reorderLevel
+        stockQty: v.stockQty, reorderLevel: v.reorderLevel,
+        allowPreorder: v.allowPreorder ?? false, preorderEta: v.preorderEta ?? null
       }))
     };
 

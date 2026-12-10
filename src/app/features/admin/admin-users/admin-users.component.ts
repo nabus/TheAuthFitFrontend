@@ -7,12 +7,25 @@ import { environment } from '../../../../environments/environment';
 import { AdminAuthService } from '../../../core/services/admin-auth.service';
 
 type UserStatus = 'ACTIVE' | 'DEACTIVATED' | 'BLACKLISTED';
+type CustomerSegment = 'VIP' | 'AT_RISK' | 'REPEAT' | 'NEW' | 'NO_ORDERS';
 
 interface AdminUserListItem {
   id: string; phone: string; email?: string; fullName?: string; phoneVerified: boolean;
   emailVerified: boolean; createdAt: string; status: UserStatus; statusReason?: string;
   statusChangedAt?: string; statusChangedBy?: string; orderCount: number; totalSpent: number;
+  segment: CustomerSegment;
 }
+
+interface CustomerSegmentCount { segment: CustomerSegment; count: number; }
+
+interface LoyaltyTransaction {
+  id: number; type: 'EARNED' | 'REDEEMED' | 'ADJUSTED'; points: number;
+  description?: string; createdAt: string; orderNumber?: string;
+}
+
+const SEGMENT_LABELS: Record<CustomerSegment, string> = {
+  VIP: 'VIP', AT_RISK: 'At risk', REPEAT: 'Repeat', NEW: 'New', NO_ORDERS: 'No orders yet'
+};
 
 @Component({
   selector: 'tfa-admin-users',
@@ -20,6 +33,16 @@ interface AdminUserListItem {
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
   <h1 class="tfa-display fs-3 mb-4">Users</h1>
+
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    @for (sc of segmentCounts(); track sc.segment) {
+      <button type="button" class="btn btn-sm" [class.tfa-btn-accent]="segmentFilter() === sc.segment"
+              [class.btn-outline-secondary]="segmentFilter() !== sc.segment"
+              (click)="toggleSegmentFilter(sc.segment)">
+        {{ segmentLabel(sc.segment) }} <span class="badge bg-secondary ms-1">{{ sc.count }}</span>
+      </button>
+    }
+  </div>
 
   <div class="tfa-card rounded-3 p-3 mb-3">
     <div class="row g-2 align-items-end">
@@ -55,7 +78,7 @@ interface AdminUserListItem {
 
   <div class="tfa-card rounded-3 p-3">
     <table class="table mb-0 align-middle">
-      <thead><tr><th>Customer</th><th>Contact</th><th>Joined</th><th>Orders</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Customer</th><th>Contact</th><th>Joined</th><th>Orders</th><th>Segment</th><th>Status</th><th></th></tr></thead>
       <tbody>
         @for (u of users(); track u.id) {
           <tr>
@@ -66,6 +89,7 @@ interface AdminUserListItem {
             </td>
             <td class="small text-nowrap">{{ u.createdAt | date:'mediumDate' }}</td>
             <td class="small">{{ u.orderCount }} &middot; &#8377;{{ u.totalSpent | number:'1.0-0' }}</td>
+            <td><span class="badge" [ngClass]="segmentBadgeClass(u.segment)">{{ segmentLabel(u.segment) }}</span></td>
             <td><span class="badge" [ngClass]="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span></td>
             <td class="text-end">
               <div class="d-flex gap-1 justify-content-end">
@@ -79,7 +103,7 @@ interface AdminUserListItem {
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="text-muted">No users match these filters.</td></tr>
+          <tr><td colspan="7" class="text-muted">No users match these filters.</td></tr>
         }
       </tbody>
     </table>
@@ -109,11 +133,57 @@ interface AdminUserListItem {
 
         <div class="small text-muted mb-1">Joined {{ u.createdAt | date:'mediumDate' }} &middot; {{ u.orderCount }} orders &middot; &#8377;{{ u.totalSpent | number:'1.0-0' }} lifetime</div>
         <div class="mb-3">
+          <span class="badge me-1" [ngClass]="segmentBadgeClass(u.segment)">{{ segmentLabel(u.segment) }}</span>
           <span class="badge" [ngClass]="statusBadgeClass(u.status)">{{ statusLabel(u.status) }}</span>
           @if (u.statusReason) {
             <div class="small text-muted mt-1">"{{ u.statusReason }}" &mdash; {{ u.statusChangedBy || 'admin' }}, {{ u.statusChangedAt | date:'medium' }}</div>
           }
         </div>
+
+        <hr />
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-semibold small">Loyalty points</span>
+          @if (loadingLoyalty()) { <span class="small text-muted">Loading…</span> }
+          @else { <span class="badge bg-secondary-subtle text-secondary-emphasis">{{ loyaltyBalance() ?? 0 }} pts</span> }
+        </div>
+        @if (loyaltyHistory().length > 0) {
+          <div class="small mb-2" style="max-height: 160px; overflow-y: auto;">
+            @for (t of loyaltyHistory(); track t.id) {
+              <div class="d-flex justify-content-between border-bottom py-1">
+                <span>
+                  {{ t.description || t.type }}
+                  <span class="text-muted">&middot; {{ t.createdAt | date:'mediumDate' }}</span>
+                </span>
+                <span [class.text-success]="t.points > 0" [class.text-danger]="t.points < 0">
+                  {{ t.points > 0 ? '+' : '' }}{{ t.points }}
+                </span>
+              </div>
+            }
+          </div>
+        } @else if (!loadingLoyalty()) {
+          <div class="small text-muted mb-2">No loyalty activity yet.</div>
+        }
+
+        @if (isManager()) {
+          <div class="row g-2 align-items-end mb-2">
+            <div class="col-4">
+              <label class="form-label small mb-1">Adjust by</label>
+              <input type="number" class="form-control form-control-sm" placeholder="e.g. 50 or -50"
+                     [(ngModel)]="adjustPoints" />
+            </div>
+            <div class="col-8">
+              <label class="form-label small mb-1">Reason (required)</label>
+              <input class="form-control form-control-sm" placeholder="Why are you adjusting this?"
+                     [(ngModel)]="adjustReason" />
+            </div>
+          </div>
+          @if (adjustError()) { <div class="alert alert-danger py-1 small">{{ adjustError() }}</div> }
+          <div class="text-end mb-1">
+            <button class="btn btn-sm btn-outline-secondary" [disabled]="adjusting()" (click)="adjustLoyalty(u)">
+              {{ adjusting() ? 'Applying…' : 'Apply adjustment' }}
+            </button>
+          </div>
+        }
 
         @if (isManager()) {
           <hr />
@@ -153,6 +223,8 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   message = signal('');
 
   statusFilter = signal<UserStatus | undefined>(undefined);
+  segmentFilter = signal<CustomerSegment | undefined>(undefined);
+  segmentCounts = signal<CustomerSegmentCount[]>([]);
   searchTerm = signal('');
   dateFrom = signal<string | undefined>(undefined);
   dateTo = signal<string | undefined>(undefined);
@@ -163,6 +235,14 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   saving = signal(false);
   saveError = signal('');
 
+  loyaltyBalance = signal<number | null>(null);
+  loyaltyHistory = signal<LoyaltyTransaction[]>([]);
+  loadingLoyalty = signal(false);
+  adjustPoints: number | null = null;
+  adjustReason = '';
+  adjusting = signal(false);
+  adjustError = signal('');
+
   readonly pageSize = 50;
   page = signal(1);
   totalCount = signal(0);
@@ -170,7 +250,27 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   rangeStart = computed(() => this.totalCount() === 0 ? 0 : (this.page() - 1) * this.pageSize + 1);
   rangeEnd = computed(() => Math.min(this.page() * this.pageSize, this.totalCount()));
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void { this.load(); this.loadSegmentCounts(); }
+
+  loadSegmentCounts(): void {
+    this.http.get<CustomerSegmentCount[]>(`${environment.apiBaseUrl}/admin/users/segments`)
+      .subscribe((r) => this.segmentCounts.set(r));
+  }
+
+  toggleSegmentFilter(segment: CustomerSegment): void {
+    this.segmentFilter.set(this.segmentFilter() === segment ? undefined : segment);
+    this.goToPage(1);
+  }
+
+  segmentLabel(s: CustomerSegment): string { return SEGMENT_LABELS[s]; }
+
+  segmentBadgeClass(s: CustomerSegment): string {
+    if (s === 'VIP') return 'bg-warning text-dark';
+    if (s === 'AT_RISK') return 'bg-danger-subtle text-danger-emphasis';
+    if (s === 'REPEAT') return 'bg-success-subtle text-success-emphasis';
+    if (s === 'NEW') return 'bg-info-subtle text-info-emphasis';
+    return 'bg-secondary-subtle text-secondary-emphasis';
+  }
 
   ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
 
@@ -182,6 +282,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
 
   clearFilters(): void {
     this.statusFilter.set(undefined);
+    this.segmentFilter.set(undefined);
     this.searchTerm.set('');
     this.dateFrom.set(undefined);
     this.dateTo.set(undefined);
@@ -196,6 +297,7 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
   load(): void {
     let params = new HttpParams().set('page', this.page()).set('pageSize', this.pageSize);
     if (this.statusFilter()) params = params.set('status', this.statusFilter()!);
+    if (this.segmentFilter()) params = params.set('segment', this.segmentFilter()!);
     if (this.searchTerm().trim()) params = params.set('search', this.searchTerm().trim());
     if (this.dateFrom()) params = params.set('dateFrom', this.dateFrom()!);
     if (this.dateTo()) params = params.set('dateTo', this.dateTo()!);
@@ -221,9 +323,57 @@ export class AdminUsersComponent implements OnInit, OnDestroy {
     this.newReason = '';
     this.saveError.set('');
     this.active.set(u);
+    this.loadLoyalty(u.id);
   }
 
   closeManage(): void { this.active.set(null); }
+
+  loadLoyalty(userId: string): void {
+    this.loyaltyBalance.set(null);
+    this.loyaltyHistory.set([]);
+    this.adjustPoints = null;
+    this.adjustReason = '';
+    this.adjustError.set('');
+    this.loadingLoyalty.set(true);
+    this.http.get<{ balance: number; history: LoyaltyTransaction[] }>(`${environment.apiBaseUrl}/admin/users/${userId}/loyalty`)
+      .subscribe({
+        next: (r) => {
+          this.loyaltyBalance.set(r.balance);
+          this.loyaltyHistory.set(r.history);
+          this.loadingLoyalty.set(false);
+        },
+        error: () => { this.loadingLoyalty.set(false); }
+      });
+  }
+
+  adjustLoyalty(u: AdminUserListItem): void {
+    this.adjustError.set('');
+    if (!this.adjustPoints) {
+      this.adjustError.set('Enter a non-zero number of points.');
+      return;
+    }
+    if (!this.adjustReason.trim()) {
+      this.adjustError.set('A reason is required for a manual adjustment.');
+      return;
+    }
+
+    this.adjusting.set(true);
+    this.http.post<{ newBalance: number }>(`${environment.apiBaseUrl}/admin/users/${u.id}/loyalty/adjust`, {
+      points: this.adjustPoints, reason: this.adjustReason.trim()
+    }).subscribe({
+      next: (r) => {
+        this.adjusting.set(false);
+        this.loyaltyBalance.set(r.newBalance);
+        this.adjustPoints = null;
+        this.adjustReason = '';
+        this.loadLoyalty(u.id);
+      },
+      error: (err) => {
+        this.adjusting.set(false);
+        this.adjustError.set(err?.error?.message || err?.error || 'Could not apply adjustment. Please try again.');
+      }
+    });
+  }
 
   saveStatus(u: AdminUserListItem): void {
     this.saveError.set('');

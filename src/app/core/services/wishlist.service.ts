@@ -2,7 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap, catchError, of } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { WishlistItem } from '../models/models';
+import { WishlistItem, WishlistShareLink } from '../models/models';
 
 /**
  * Wishlist requires login (see WishlistController), unlike CartService which stays anonymous.
@@ -36,6 +36,17 @@ export class WishlistService {
 
   list(): Observable<WishlistItem[]> {
     return this.http.get<WishlistItem[]>(`${environment.apiBaseUrl}/wishlist`);
+  }
+
+  /** Mints (or re-mints - it's deterministic server-side) a public, read-only link to the
+   * logged-in shopper's own wishlist, for the "Share wishlist" button. */
+  getShareLink(): Observable<WishlistShareLink> {
+    return this.http.get<WishlistShareLink>(`${environment.apiBaseUrl}/wishlist/share-link`);
+  }
+
+  /** Public, no-login view of someone else's shared wishlist - see SharedWishlistComponent. */
+  getShared(token: string): Observable<WishlistItem[]> {
+    return this.http.get<WishlistItem[]>(`${environment.apiBaseUrl}/wishlist/shared/${encodeURIComponent(token)}`);
   }
 
   add(productId: string): Observable<unknown> {

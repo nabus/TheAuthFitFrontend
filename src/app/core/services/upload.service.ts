@@ -34,4 +34,12 @@ export class UploadService {
     formData.append('file', file);
     return this.http.post<{ url: string }>(`${environment.apiBaseUrl}/returns/${returnRequestId}/photos`, formData);
   }
+
+  /** Uploads a blog/lookbook cover photo and gets back a wide 16:9 cover crop plus a smaller
+   * thumb, used by AdminBlogController-managed posts (see AdminUploadsController.UploadBlogImage). */
+  uploadBlogImage(file: File): Observable<{ coverUrl: string; thumbUrl: string }> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<{ coverUrl: string; thumbUrl: string }>(`${environment.apiBaseUrl}/admin/uploads/blog-image`, formData);
+  }
 }

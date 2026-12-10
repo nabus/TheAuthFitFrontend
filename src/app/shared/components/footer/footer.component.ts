@@ -1,11 +1,14 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { NewsletterService } from '../../../core/services/newsletter.service';
 
 @Component({
     selector: 'tfa-footer',
     standalone: true,
-    imports: [RouterLink],
+    imports: [RouterLink, CommonModule, FormsModule],
     template: `
   <footer>
     <div class="tp-footer-area tp-footer-style-2" data-bg-color="footer-bg-grey">
@@ -29,6 +32,7 @@ import { AuthService } from '../../../core/services/auth.service';
                     <li><a routerLink="/shop" [queryParams]="{category:'women'}">Women</a></li>
                     <li><a routerLink="/shop" [queryParams]="{category:'kids'}">Kids</a></li>
                     <li><a routerLink="/shop" [queryParams]="{category:'accessories'}">Accessories</a></li>
+                    <li><a routerLink="/blog">Journal</a></li>
                   </ul>
                 </div>
               </div>
@@ -41,6 +45,7 @@ import { AuthService } from '../../../core/services/auth.service';
                     <li><a routerLink="/account">Order history</a></li>
                     <li><a routerLink="/returns">Returns</a></li>
                     <li><a routerLink="/cart">Cart</a></li>
+                    <li><a routerLink="/gift-cards">Gift cards</a></li>
                     @if (auth.isLoggedIn()) {
                       <li><a routerLink="/account">My account</a></li>
                     } @else {
@@ -67,7 +72,18 @@ import { AuthService } from '../../../core/services/auth.service';
             <div class="col-lg-2 col-md-6">
               <div class="tp-footer-widget mb-50">
                 <h4 class="tp-footer-widget-title">Stay in touch</h4>
-                <p class="small mb-1">Order confirmations are sent to your email and phone via SMS - no spam, just updates.</p>
+                <p class="small mb-2">Get early access to new drops and offers.</p>
+                @if (subscribeMessage()) {
+                  <p class="small" [class.text-success]="!subscribeError()" [class.text-danger]="subscribeError()">{{ subscribeMessage() }}</p>
+                } @else {
+                  <form class="d-flex gap-2 mb-2" (ngSubmit)="subscribe()">
+                    <input type="email" class="form-control form-control-sm" placeholder="Email address" required
+                           [(ngModel)]="subscribeEmail" name="subscribeEmail" />
+                    <button type="submit" class="btn btn-sm btn-dark text-nowrap" [disabled]="subscribing()">
+                      {{ subscribing() ? '...' : 'Join' }}
+                    </button>
+                  </form>
+                }
                 <p class="small mb-0">Need help? <a href="mailto:support&#64;theauthfit.com">support&#64;theauthfit.com</a></p>
               </div>
             </div>
@@ -91,5 +107,20 @@ import { AuthService } from '../../../core/services/auth.service';
 })
 export class FooterComponent {
     auth = inject(AuthService);
+    private newsletter = inject(NewsletterService);
     year = new Date().getFullYear();
+
+    subscribeEmail = '';
+    subscribing = signal(false);
+    subscribeMessage = signal('');
+    subscribeError = signal(false);
+
+    subscribe(): void {
+        if (!this.subscribeEmail.trim()) return;
+        this.subscribing.set(true);
+        this.newsletter.subscribe(this.subscribeEmail.trim()).subscribe({
+            next: (r) => { this.subscribing.set(false); this.subscribeError.set(false); this.subscribeMessage.set(r.message); },
+            error: (err) => { this.subscribing.set(false); this.subscribeError.set(true); this.subscribeMessage.set(err?.error?.message ?? 'Could not subscribe right now.'); }
+        });
+    }
 }
