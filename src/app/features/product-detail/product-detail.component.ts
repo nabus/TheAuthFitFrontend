@@ -256,7 +256,6 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
                       <i class="bi bi-check-circle-fill"></i> Delivers to {{ r.pincode }}
                       @if (locationLabel(r); as loc) { ({{ loc }}) }
                       @if (r.estimatedDelivery) { &middot; {{ r.estimatedDelivery }} }
-                      @if (r.codAvailable) { &middot; COD available }
                     </p>
                   } @else {
                     <p class="small text-danger mt-6 mb-0">

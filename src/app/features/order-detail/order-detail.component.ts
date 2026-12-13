@@ -48,7 +48,7 @@ interface OrderDetail {
               {{ paying() ? 'Opening...' : 'Pay now' }}
             </button>
           }
-          @if (o.status === 'PAID' || o.status === 'PACKED') {
+          @if (o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'PACKED') {
             @if (!confirmingCancel()) {
               <button class="tp-btn tp-btn-border py-2 px-4" (click)="confirmingCancel.set(true)">Cancel order</button>
             } @else {
