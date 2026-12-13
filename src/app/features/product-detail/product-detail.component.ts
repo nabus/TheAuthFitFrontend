@@ -115,7 +115,7 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
                 </span>
               </div>
               @if (galleryImages().length > 1) {
-                <div class="d-flex gap-2 flex-wrap">
+                <div class="d-flex gap-2 flex-wrap justify-content-center">
                   @for (img of galleryImages(); track img.detailUrl; let i = $index) {
                     <button class="btn p-0" [style.border]="i === activeIndex() ? '2px solid var(--tp-theme-primary)' : '2px solid transparent'"
                             (click)="goToIndex(i)">
@@ -414,6 +414,15 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
        image's top edge, which is exactly the misalignment in the screenshot. Turning off the
        sticky behavior keeps both columns moving together, so their tops stay level. */
     .tp-product-details-thumb-wrapper { position: static; top: auto; }
+    /* The theme also puts a flat margin-right:20px on this wrapper, as breathing room before
+       the text column that sits beside it on desktop. On mobile the two columns stack instead
+       of sitting side by side, so that same margin just eats into the right side only - the
+       photo's frame ends up narrower and visibly left-shifted, with an uneven gap on the right
+       vs. the left. Zeroing it out only below the breakpoint where the columns actually stack
+       keeps the desktop side-by-side spacing exactly as the theme intended. */
+    @media (max-width: 991.98px) {
+      .tp-product-details-thumb-wrapper { margin-right: 0; }
+    }
     .tfa-pd-wish {
       position: absolute; right: 0.75rem; top: 0.75rem; z-index: 2;
       width: 38px; height: 38px; border-radius: 50%; border: none;
