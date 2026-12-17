@@ -224,3 +224,27 @@ h1, h2, h3, h4, h5, h6,
   padding-bottom: 0.4rem !important;
   font-size: 0.9rem !important;
 }
+
+/* ============================================================
+   Smaller, less obtrusive toasts (ngx-toastr)
+   The library's own default (node_modules/ngx-toastr/toastr.css) is a fairly wide, desktop-
+   sized banner - fixed 300px width, 15px/50px padding, a 24px icon - which on a phone screen
+   ends up wide and tall enough to sit over the navbar and block whatever's underneath it
+   (reported: it covered the cart icon, making it unclickable for the toast's whole timeout).
+   positionClass is now 'toast-bottom-center' (see app.config.ts's provideToastr call), which
+   already clears the navbar; this rule on top shrinks the toast itself so it reads as a small,
+   quiet confirmation rather than a banner, on every screen size (not just the ~481-768px band
+   the library's own responsive rules target - those have a selector bug, ".ngx-toastr.div",
+   that never actually matches anything, so without this override the 300px default applies at
+   every width).
+   ============================================================ */
+.toast-container .ngx-toastr {
+  width: auto !important;
+  max-width: 260px;
+  min-width: 0 !important;
+  padding: 10px 14px 10px 38px !important;
+  font-size: 0.85rem !important;
+  background-size: 16px !important;
+  background-position: 12px center !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
+}

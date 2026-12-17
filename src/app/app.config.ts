@@ -21,6 +21,11 @@ export const appConfig: ApplicationConfig = {
     })),
     provideHttpClient(withInterceptors([authInterceptor])),
     provideAnimations(),
-    provideToastr({ timeOut: 3000, progressBar: false, positionClass: 'toast-top-center' })
+    // toast-bottom-center (not top-center) - on mobile, a top-center toast sits right over the
+    // navbar and blocks the cart icon underneath it for its whole timeout. Bottom-center clears
+    // the navbar entirely and nothing fixed lives at the bottom of any page here to collide with.
+    // Size/width is trimmed down in styles.scss (ngx-toastr's own default is a fairly wide,
+    // desktop-sized banner) - see the "Smaller, less obtrusive toasts" rule there.
+    provideToastr({ timeOut: 3000, progressBar: false, positionClass: 'toast-bottom-center' })
   ]
 };
