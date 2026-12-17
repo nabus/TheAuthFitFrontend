@@ -1,8 +1,9 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
 import { CartService } from '../../core/services/cart.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ReferralService } from '../../core/services/referral.service';
@@ -47,16 +48,47 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
     <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
       <h2 class="fs-5 mb-3">Shipping address</h2>
 
-      @if (savedAddresses().length > 0) {
-        <div class="d-flex flex-column gap-2 mb-3">
-          @for (a of savedAddresses(); track a.id) {
-            @if (editingAddressId() === a.id) {
-              <ng-container [ngTemplateOutlet]="addressFormTpl"></ng-container>
-            } @else {
+      @if (showNewAddressForm() || editingAddressId()) {
+        <ng-container [ngTemplateOutlet]="addressFormTpl"></ng-container>
+      } @else {
+        @if (selectedAddress(); as sel) {
+          <!-- Collapsed: only the chosen address is shown, so it never gets mistaken for a
+               list to re-pick from on every visit - "Select a different address" opens the
+               full list below instead. -->
+          <div class="d-flex gap-2 p-3 rounded-3 mb-2" style="border:1px solid var(--tp-border-primary);">
+            <i class="bi bi-geo-alt-fill mt-1 text-muted"></i>
+            <div class="flex-grow-1">
+              @if (sel.label) { <div class="fw-semibold">{{ sel.label }} @if (sel.isDefault) { <span class="text-muted small">(default)</span> }</div> }
+              <div class="small text-muted">
+                {{ sel.line1 }}@if (sel.line2) {, {{ sel.line2 }}}, {{ sel.city }}, {{ sel.state }} {{ sel.pincode }}
+                @if (sel.landmark) { <br />Landmark: {{ sel.landmark }} }
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-link align-self-start px-0" (click)="editAddress(sel)">Edit</button>
+          </div>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            @if (savedAddresses().length > 1) {
+              <button type="button" class="btn btn-sm btn-link px-0" (click)="showAddressChooser.set(true)">Select a different address</button>
+            }
+            @if (savedAddresses().length < maxAddresses) {
+              <button type="button" class="btn btn-sm btn-link px-0" (click)="startNewAddress()">+ Add new address</button>
+            }
+          </div>
+        } @else if (savedAddresses().length === 0) {
+          <!-- No saved addresses at all yet - loadSavedAddresses() already falls back to
+               showNewAddressForm() in this case, so this branch is effectively unreached, kept
+               only as a safe default rather than showing nothing. -->
+          <button type="button" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="startNewAddress()">+ Add new address</button>
+        }
+
+        @if (showAddressChooser()) {
+          <div class="d-flex flex-column gap-2 mb-2 pt-2 border-top">
+            @for (a of savedAddresses(); track a.id) {
               <label class="d-flex gap-2 p-3 rounded-3"
                      style="border:1px solid var(--tp-border-primary); cursor:pointer;"
                      [style.borderColor]="selectedAddressId() === a.id ? 'var(--tp-theme-primary, #0989FF)' : 'var(--tp-border-primary)'">
-                <input type="radio" name="savedAddress" class="mt-1" [checked]="selectedAddressId() === a.id" (change)="selectSavedAddress(a.id)" />
+                <input type="radio" name="savedAddress" class="mt-1" [checked]="selectedAddressId() === a.id"
+                       (change)="selectSavedAddress(a.id)" />
                 <div class="flex-grow-1">
                   @if (a.label) { <div class="fw-semibold">{{ a.label }} @if (a.isDefault) { <span class="text-muted small">(default)</span> }</div> }
                   <div class="small text-muted">
@@ -64,20 +96,33 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
                     @if (a.landmark) { <br />Landmark: {{ a.landmark }} }
                   </div>
                 </div>
-                <button type="button" class="btn btn-sm btn-link align-self-start px-0" [disabled]="showNewAddressForm()" (click)="editAddress(a); $event.preventDefault()">Edit</button>
+                <div class="d-flex flex-column align-items-end gap-1">
+                  <button type="button" class="btn btn-sm btn-link px-0" (click)="editAddress(a); $event.preventDefault()">Edit</button>
+                  @if (confirmingDeleteAddressId() === a.id) {
+                    <div class="d-flex align-items-center gap-1">
+                      <span class="small text-muted">Remove?</span>
+                      <button type="button" class="btn btn-sm btn-link text-danger px-1" [disabled]="deletingAddressId() === a.id"
+                              (click)="deleteAddress(a); $event.preventDefault()">{{ deletingAddressId() === a.id ? '...' : 'Yes' }}</button>
+                      <button type="button" class="btn btn-sm btn-link px-1" (click)="confirmingDeleteAddressId.set(null); $event.preventDefault()">No</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="btn btn-sm btn-link text-danger px-0"
+                            (click)="confirmingDeleteAddressId.set(a.id); $event.preventDefault()" title="Remove this address">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  }
+                </div>
               </label>
             }
-          }
-        </div>
-      }
-
-      @if (showNewAddressForm() && !editingAddressId()) {
-        <ng-container [ngTemplateOutlet]="addressFormTpl"></ng-container>
-      } @else if (!editingAddressId()) {
-        @if (savedAddresses().length < maxAddresses) {
-          <button type="button" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="startNewAddress()">+ Add new address</button>
-        } @else {
-          <p class="small text-muted mb-0">You've saved the maximum of {{ maxAddresses }} addresses. Remove one from My account to add another.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-3 mb-3">
+            @if (savedAddresses().length < maxAddresses) {
+              <button type="button" class="btn btn-sm" style="border:1px solid var(--tp-border-primary);" (click)="startNewAddress()">+ Add new address</button>
+            } @else {
+              <p class="small text-muted mb-0 align-self-center">You've saved the maximum of {{ maxAddresses }} addresses.</p>
+            }
+            <button type="button" class="btn btn-sm btn-link px-0" (click)="showAddressChooser.set(false)">Cancel</button>
+          </div>
         }
       }
     </div>
@@ -266,6 +311,7 @@ export class CheckoutComponent implements OnInit {
   private router = inject(Router);
   private referral = inject(ReferralService);
   private loyalty = inject(LoyaltyService);
+  private toastr = inject(ToastrService);
 
   placing = signal(false);
   error = signal('');
@@ -284,7 +330,14 @@ export class CheckoutComponent implements OnInit {
   address = { label: 'Home' as string, line1: '', line2: '', landmark: '', city: '', state: '', pincode: '', country: 'India' };
   savedAddresses = signal<SavedAddress[]>([]);
   selectedAddressId = signal<string | null>(null);
+  selectedAddress = computed(() => this.savedAddresses().find((a) => a.id === this.selectedAddressId()) ?? null);
   showNewAddressForm = signal(false);
+  // Toggles the full saved-address list open below the collapsed "chosen address" card - see
+  // the template's "Select a different address" link. Delete-in-place also lives in that list
+  // (confirmingDeleteAddressId/deletingAddressId below), not on the collapsed card.
+  showAddressChooser = signal(false);
+  confirmingDeleteAddressId = signal<string | null>(null);
+  deletingAddressId = signal<string | null>(null);
   readonly addressTypes = ADDRESS_TYPES;
   readonly indianStates = INDIAN_STATES_AND_UTS;
   // Set while the form holds an existing saved address rather than a brand-new one (via
@@ -392,18 +445,49 @@ export class CheckoutComponent implements OnInit {
   selectSavedAddress(id: string): void {
     this.selectedAddressId.set(id);
     this.showNewAddressForm.set(false);
+    this.showAddressChooser.set(false);
     this.editingAddressId.set(null);
     this.fieldErrors.set({});
   }
 
   startNewAddress(): void {
     this.showNewAddressForm.set(true);
+    this.showAddressChooser.set(false);
     this.selectedAddressId.set(null);
     this.editingAddressId.set(null);
     this.address = { label: 'Home', line1: '', line2: '', landmark: '', city: '', state: '', pincode: '', country: 'India' };
     this.pincodeResult.set(null);
     this.pincodeError.set(null);
     this.fieldErrors.set({});
+  }
+
+  /** Removes a saved address after its inline "Remove?" confirmation. If the address removed
+   * was the one currently selected, falls back to the next default/first remaining address -
+   * or, if none are left, drops straight into the new-address form, same as loadSavedAddresses()
+   * does when an account has no saved addresses at all. */
+  deleteAddress(a: SavedAddress): void {
+    if (this.deletingAddressId()) return;
+    this.deletingAddressId.set(a.id);
+    this.http.delete(`${environment.apiBaseUrl}/orders/addresses/${a.id}`).subscribe({
+      next: () => {
+        this.deletingAddressId.set(null);
+        this.confirmingDeleteAddressId.set(null);
+        const wasSelected = this.selectedAddressId() === a.id;
+        if (this.editingAddressId() === a.id) { this.editingAddressId.set(null); this.showNewAddressForm.set(false); }
+        this.savedAddresses.update((list) => list.filter((x) => x.id !== a.id));
+        const remaining = this.savedAddresses();
+        if (wasSelected) {
+          const next = remaining.find((x) => x.isDefault) ?? remaining[0];
+          if (next) this.selectedAddressId.set(next.id);
+          else { this.selectedAddressId.set(null); this.showAddressChooser.set(false); this.showNewAddressForm.set(true); }
+        }
+        this.toastr.success('Address removed.');
+      },
+      error: (err) => {
+        this.deletingAddressId.set(null);
+        this.toastr.error(err?.error?.message ?? 'Could not remove this address. Please try again.');
+      }
+    });
   }
 
   /** Opens the new/edit address form pre-filled with an existing saved address. placeOrder()
@@ -415,6 +499,7 @@ export class CheckoutComponent implements OnInit {
     };
     this.editingAddressId.set(a.id);
     this.showNewAddressForm.set(true);
+    this.showAddressChooser.set(false);
     this.pincodeResult.set(null);
     this.pincodeError.set(null);
     this.fieldErrors.set({});
@@ -422,6 +507,7 @@ export class CheckoutComponent implements OnInit {
 
   cancelNewAddress(): void {
     this.showNewAddressForm.set(false);
+    this.showAddressChooser.set(false);
     this.editingAddressId.set(null);
     this.pincodeResult.set(null);
     this.pincodeError.set(null);
