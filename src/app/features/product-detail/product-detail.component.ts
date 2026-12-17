@@ -146,6 +146,13 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
 
               <p>{{ p.description }}</p>
 
+              @if (p.fabricDetails) {
+                <div class="tfa-fabric-details rounded-3 p-3 mb-20">
+                  <h4 class="fs-6 mb-1"><i class="bi bi-stars me-1"></i>Fabric &amp; Care</h4>
+                  <p class="small text-muted mb-0">{{ p.fabricDetails }}</p>
+                </div>
+              }
+
               <!-- color swatches: theme's real variation UI -->
               @if (colorOptions().length) {
                 <div class="tp-product-details-variation">
@@ -378,6 +385,12 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
   }
   `,
   styles: [`
+    /* A tinted block with a left accent bar - distinct enough from the plain description text
+       above it to read as a highlighted callout, not just another paragraph. */
+    .tfa-fabric-details {
+      background: var(--tp-theme-bg, #F7F5F0);
+      border-left: 3px solid var(--tp-theme-primary, #0989FF);
+    }
     /* Buy Now sits to the right of Add To Cart, filled dark (same base theme button, which is
        outlined/light by default) so the pair reads as "secondary action / primary action" -
        Buy Now is the one most shoppers want, so it gets the stronger, already-dark styling and

@@ -67,6 +67,9 @@ export interface ProductDetail {
   discountPrice?: number;
   images: ProductImage[];
   variants: ProductVariant[];
+  /** Free text, e.g. "95% Cotton, 5% Elastane - Machine wash cold" - shown in its own
+   * "Fabric & Care" section near the description. Undefined/empty hides that section. */
+  fabricDetails?: string;
 }
 
 export interface CartItem {

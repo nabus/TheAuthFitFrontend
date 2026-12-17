@@ -101,8 +101,13 @@ const GREETING: ChatTurn = {
         </form>
 
         <div class="tfa-chat-whatsapp text-center py-2">
-          <a [href]="whatsAppUrl" target="_blank" rel="noopener" class="small">
-            <i class="bi bi-whatsapp me-1"></i>Still need help? Chat with us on WhatsApp
+          <div class="small mb-1">Still need help?</div>
+          <a [href]="whatsAppUrl" target="_blank" rel="noopener" class="small tfa-chat-contact-link">
+            <i class="bi bi-whatsapp me-1"></i>WhatsApp
+          </a>
+          <span class="small text-muted mx-1">&middot;</span>
+          <a href="mailto:support@theauthfit.com" class="small tfa-chat-contact-link tfa-chat-email-link">
+            <i class="bi bi-envelope me-1"></i>support&#64;theauthfit.com
           </a>
         </div>
       </div>
@@ -167,10 +172,12 @@ const GREETING: ChatTurn = {
       border-top: 1px solid #eee;
       background: #fbfcff;
     }
-    .tfa-chat-whatsapp a {
-      color: #25D366; font-weight: 600; text-decoration: none;
+    .tfa-chat-contact-link {
+      font-weight: 600; text-decoration: none;
     }
-    .tfa-chat-whatsapp a:hover { text-decoration: underline; }
+    .tfa-chat-contact-link:hover { text-decoration: underline; }
+    .tfa-chat-whatsapp a:not(.tfa-chat-email-link) { color: #25D366; }
+    .tfa-chat-email-link { color: var(--tp-theme-primary, #0989FF); }
     .tfa-chat-send {
       background: var(--tp-theme-primary, #0989FF); color: #fff; border: none;
     }
