@@ -22,9 +22,27 @@ const TYPE_LABELS: Record<string, string> = {
     <p class="text-muted mb-4">Earn points on every order, and redeem them for a discount at checkout.</p>
 
     @if (balance(); as b) {
-      <div class="rounded-3 p-4 mb-4 text-center" style="border:1px solid var(--tp-border-primary);">
+      <div class="rounded-3 p-4 mb-3 text-center" style="border:1px solid var(--tp-border-primary);">
+        <span class="badge rounded-pill mb-2" [style.background]="tierColor(b.tier)" style="color:#fff; font-size:0.8rem; padding:6px 14px;">
+          {{ tierLabel(b.tier) }} tier
+        </span>
         <div class="display-6 fw-bold">{{ b.balance }}</div>
         <div class="text-muted small">points &middot; worth &#8377;{{ (b.balance * b.pointValue) | number:'1.2-2' }}</div>
+      </div>
+
+      <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
+        <h2 class="fs-6 mb-2">{{ tierLabel(b.tier) }} tier perks</h2>
+        <ul class="small text-muted mb-2 ps-3">
+          @if (b.pointsMultiplier > 1) { <li>Earn points at {{ b.pointsMultiplier }}&times; the normal rate.</li> }
+          @if (b.alwaysFreeShipping) { <li>Free shipping on every order, no minimum.</li> }
+          @if (b.tier !== 'BRONZE') { <li>Early access to sales.</li> }
+          @if (b.tier === 'BRONZE') { <li>Standard earn rate and shipping rates apply.</li> }
+        </ul>
+        @if (b.nextTierSpend != null) {
+          <p class="small text-muted mb-0">Spend &#8377;{{ b.nextTierSpend | number:'1.0-0' }} more (lifetime) to reach {{ nextTierLabel(b.tier) }} tier.</p>
+        } @else {
+          <p class="small text-muted mb-0">You've reached our top tier.</p>
+        }
       </div>
 
       <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
@@ -79,4 +97,12 @@ export class LoyaltyComponent implements OnInit {
   typeLabel(type: string): string {
     return TYPE_LABELS[type] ?? type;
   }
+
+  private readonly tierColors: Record<string, string> = { BRONZE: '#9a6a3b', SILVER: '#8a94a0', GOLD: '#b8903a' };
+  private readonly tierLabels: Record<string, string> = { BRONZE: 'Bronze', SILVER: 'Silver', GOLD: 'Gold' };
+  private readonly nextTier: Record<string, string> = { BRONZE: 'Silver', SILVER: 'Gold' };
+
+  tierColor(tier: string): string { return this.tierColors[tier] ?? this.tierColors['BRONZE']; }
+  tierLabel(tier: string): string { return this.tierLabels[tier] ?? tier; }
+  nextTierLabel(tier: string): string { return this.nextTier[tier] ?? ''; }
 }

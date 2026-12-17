@@ -43,6 +43,9 @@ interface OrderDetail {
               {{ downloadingInvoice() ? 'Preparing...' : 'Download invoice' }}
             </button>
           }
+          <button class="tp-btn tp-btn-border py-2 px-4" [disabled]="reordering()" (click)="reorder()">
+            {{ reordering() ? 'Adding...' : 'Reorder' }}
+          </button>
           @if (o.status === 'PENDING_PAYMENT') {
             <button class="tp-btn tp-btn-2 py-2 px-4" [disabled]="paying()" (click)="payNow()">
               {{ paying() ? 'Opening...' : 'Pay now' }}
@@ -65,6 +68,24 @@ interface OrderDetail {
       </div>
 
       @if (message()) { <div class="alert alert-info py-2">{{ message() }}</div> }
+
+      @if (reorderResult(); as rr) {
+        <div class="alert alert-success py-2 d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <span>
+            @if (rr.addedCount > 0) {
+              {{ rr.addedCount }} item{{ rr.addedCount > 1 ? 's' : '' }} added to your cart.
+            } @else {
+              None of these items could be added to your cart right now.
+            }
+          </span>
+          @if (rr.addedCount > 0) { <a routerLink="/cart" class="tp-btn tp-btn-border py-1 px-3">View cart</a> }
+        </div>
+        @if (rr.notes.length > 0) {
+          <ul class="small text-muted mb-3">
+            @for (n of rr.notes; track $index) { <li>{{ n.productName }}: {{ n.message }}</li> }
+          </ul>
+        }
+      }
 
       <!-- Status timeline -->
       <div class="rounded-3 p-4 mb-4" style="border:1px solid var(--tp-border-primary);">
@@ -216,6 +237,8 @@ export class OrderDetailComponent implements OnInit {
   cancelling = signal(false);
   downloadingInvoice = signal(false);
   message = signal('');
+  reordering = signal(false);
+  reorderResult = signal<{ addedCount: number; notes: { productName: string; message: string }[] } | null>(null);
 
   private readonly flow = [
     { status: 'PENDING_PAYMENT', label: 'Placed' },
@@ -346,6 +369,31 @@ export class OrderDetailComponent implements OnInit {
       error: () => {
         this.downloadingInvoice.set(false);
         this.message.set('Could not download the invoice. Please try again.');
+      }
+    });
+  }
+
+  /** Re-adds this order's items to the shopper's real cart at today's price/stock - see
+   * OrdersController.Reorder for exactly what counts as "skipped" vs "added at a reduced
+   * quantity". Always targets cart.sessionId (the shopper's real persisted cart), never a
+   * Buy Now throwaway session, since there's no such concept on this page. */
+  reorder(): void {
+    const o = this.order();
+    if (!o) return;
+    this.reordering.set(true);
+    this.reorderResult.set(null);
+    this.message.set('');
+    this.http.post<{ addedCount: number; notes: { productName: string; message: string }[] }>(
+      `${environment.apiBaseUrl}/orders/${o.id}/reorder`, { sessionId: this.cart.sessionId }
+    ).subscribe({
+      next: (r) => {
+        this.reordering.set(false);
+        this.reorderResult.set(r);
+        this.cart.refresh().subscribe();
+      },
+      error: (err) => {
+        this.reordering.set(false);
+        this.message.set(err?.error?.message ?? 'Could not reorder these items. Please try again.');
       }
     });
   }

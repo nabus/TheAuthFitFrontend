@@ -303,6 +303,12 @@ export interface LoyaltyBalance {
   pointValue: number;
   minRedeem: number;
   earnDivisor: number;
+  tier: 'BRONZE' | 'SILVER' | 'GOLD';
+  lifetimeSpend: number;
+  /** How much more the shopper needs to spend (lifetime) to reach the next tier up - null at Gold, the top tier. */
+  nextTierSpend?: number;
+  pointsMultiplier: number;
+  alwaysFreeShipping: boolean;
 }
 
 export interface LoyaltyTransaction {

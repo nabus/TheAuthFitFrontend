@@ -11,6 +11,7 @@ import { SeoService } from '../../core/services/seo.service';
 import { environment } from '../../../environments/environment';
 import { ProductDetail, ProductVariant, ReferralSummary } from '../../core/models/models';
 import { RelatedProductsComponent } from '../../shared/components/related-products/related-products.component';
+import { FrequentlyBoughtTogetherComponent } from '../../shared/components/frequently-bought-together/frequently-bought-together.component';
 import { RecentlyViewedComponent } from '../../shared/components/recently-viewed/recently-viewed.component';
 import { RecentlyViewedService } from '../../core/services/recently-viewed.service';
 import { ProductReviewsComponent } from '../../shared/components/product-reviews/product-reviews.component';
@@ -40,7 +41,7 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
 @Component({
   selector: 'tfa-product-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, ProductReviewsComponent, ProductQaComponent, RelatedProductsComponent, RecentlyViewedComponent],
+  imports: [CommonModule, RouterLink, ProductReviewsComponent, ProductQaComponent, RelatedProductsComponent, FrequentlyBoughtTogetherComponent, RecentlyViewedComponent],
   template: `
   @if (product(); as p) {
     <section class="pt-95 pb-95 tfa-pd-section">
@@ -188,6 +189,13 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
                       }
                     </div>
                   </div>
+                  @if (sizeFitHint(); as hint) {
+                    <p class="small text-muted mt-1 mb-0">
+                      <i class="bi bi-info-circle me-1"></i>
+                      @if (hint === 'RUNS_SMALL') { Customers say this runs small - consider sizing up. }
+                      @else { Customers say this runs large - consider sizing down. }
+                    </p>
+                  }
                 </div>
               }
 
@@ -288,6 +296,7 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
     </section>
 
     <!-- recommended products, between the product and its reviews -->
+    <tfa-frequently-bought-together [slug]="p.slug"></tfa-frequently-bought-together>
     <tfa-related-products [slug]="p.slug"></tfa-related-products>
     <tfa-recently-viewed [excludeId]="p.id"></tfa-recently-viewed>
 
@@ -503,6 +512,9 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   private seo = inject(SeoService);
 
   product = signal<ProductDetail | null>(null);
+  /** "RUNS_SMALL" | "RUNS_LARGE" | null - see ProductsController.SizeFitHint for how/when this
+   * is populated; null (including while the request is in flight) just shows nothing. */
+  sizeFitHint = signal<string | null>(null);
   activeIndex = signal(0);
   selectedColorId = signal<number | null>(null);
   selectedSize = signal<string | null>(null);
@@ -657,6 +669,12 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
     this.route.paramMap.subscribe((params) => {
       const slug = params.get('slug');
       if (!slug) return;
+      this.sizeFitHint.set(null);
+      this.http.get<{ hint: string | null }>(`${environment.apiBaseUrl}/products/${encodeURIComponent(slug)}/size-fit-hint`).subscribe({
+        next: (r) => this.sizeFitHint.set(r.hint),
+        error: () => this.sizeFitHint.set(null)
+      });
+
       this.productService.getBySlug(slug).subscribe((p) => {
         this.product.set(p);
         this.applySeo(p);

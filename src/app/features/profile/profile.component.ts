@@ -7,6 +7,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { environment } from '../../../environments/environment';
 
 interface Profile { id: string; phone: string; fullName?: string; email?: string; gender?: string; hasPassword: boolean; }
+interface NotificationPreferences { newsletterSubscribed: boolean; abandonedCartEmailOptOut: boolean; stockAlertCount: number; email?: string; }
 
 /** My profile: edit name, email and the optional gender. Phone is shown but can't be changed
  * here. Saved delivery addresses live on their own page (My addresses, under Account) rather
@@ -100,6 +101,43 @@ interface Profile { id: string; phone: string; fullName?: string; email?: string
               </button>
             </form>
           </div>
+
+          <div class="tfa-password-panel mt-4">
+            <h2 class="fs-5 mb-1" style="font-family: var(--tp-ff-heading);">Notification preferences</h2>
+            <p class="text-muted small mb-3">
+              Order confirmations, shipping and delivery updates are always sent - these aren't included below.
+            </p>
+
+            @if (prefsLoading()) {
+              <p class="text-muted small">Loading...</p>
+            } @else {
+              <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="newsletterToggle"
+                       [checked]="newsletterSubscribed()" [disabled]="!email || savingPrefs()" (change)="toggleNewsletter($event)" />
+                <label class="form-check-label" for="newsletterToggle">Marketing emails &amp; offers</label>
+                @if (!email) { <div class="form-text">Add an email address above to subscribe.</div> }
+              </div>
+
+              <div class="form-check form-switch mb-3">
+                <input class="form-check-input" type="checkbox" role="switch" id="cartReminderToggle"
+                       [checked]="!abandonedCartEmailOptOut()" [disabled]="savingPrefs()" (change)="toggleCartReminder($event)" />
+                <label class="form-check-label" for="cartReminderToggle">Remind me about items left in my cart</label>
+              </div>
+
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="small text-muted">"Notify me when in stock" alerts: {{ stockAlertCount() }} active</span>
+                @if (stockAlertCount() > 0) {
+                  <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="clearingAlerts()" (click)="clearStockAlerts()">
+                    {{ clearingAlerts() ? 'Clearing...' : 'Clear all' }}
+                  </button>
+                }
+              </div>
+
+              @if (prefsMessage()) {
+                <p class="small mt-2 mb-0" [class.text-danger]="prefsError()" [class.text-success]="!prefsError()">{{ prefsMessage() }}</p>
+              }
+            }
+          </div>
         </div>
       </div>
     }
@@ -142,6 +180,15 @@ export class ProfileComponent implements OnInit {
   newPassword = '';
   confirmPassword = '';
 
+  prefsLoading = signal(true);
+  savingPrefs = signal(false);
+  clearingAlerts = signal(false);
+  prefsMessage = signal('');
+  prefsError = signal(false);
+  newsletterSubscribed = signal(false);
+  abandonedCartEmailOptOut = signal(false);
+  stockAlertCount = signal(0);
+
   ngOnInit(): void {
     this.http.get<Profile>(`${environment.apiBaseUrl}/account/profile`).subscribe({
       next: (p) => {
@@ -153,6 +200,16 @@ export class ProfileComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => { this.loading.set(false); this.error.set('Could not load your profile.'); }
+    });
+
+    this.http.get<NotificationPreferences>(`${environment.apiBaseUrl}/account/profile/preferences`).subscribe({
+      next: (p) => {
+        this.newsletterSubscribed.set(p.newsletterSubscribed);
+        this.abandonedCartEmailOptOut.set(p.abandonedCartEmailOptOut);
+        this.stockAlertCount.set(p.stockAlertCount);
+        this.prefsLoading.set(false);
+      },
+      error: () => { this.prefsLoading.set(false); }
     });
   }
 
@@ -263,6 +320,57 @@ export class ProfileComponent implements OnInit {
       error: (err) => {
         this.passwordSaving.set(false);
         this.passwordError.set(err?.error?.message ?? 'Could not save your password. Please try again.');
+      }
+    });
+  }
+
+  private updatePreferences(next: { newsletterSubscribed: boolean; abandonedCartEmailOptOut: boolean }): void {
+    this.savingPrefs.set(true);
+    this.prefsMessage.set('');
+    this.http.put<NotificationPreferences>(`${environment.apiBaseUrl}/account/profile/preferences`, next).subscribe({
+      next: (p) => {
+        this.savingPrefs.set(false);
+        this.newsletterSubscribed.set(p.newsletterSubscribed);
+        this.abandonedCartEmailOptOut.set(p.abandonedCartEmailOptOut);
+        this.prefsError.set(false);
+        this.prefsMessage.set('Preferences saved.');
+      },
+      error: (err) => {
+        this.savingPrefs.set(false);
+        this.prefsError.set(true);
+        this.prefsMessage.set(err?.error?.message ?? 'Could not save your preferences. Please try again.');
+        // Re-sync the toggles to what the server actually has, since the checkbox above already
+        // flipped visually on click before this request came back.
+        this.http.get<NotificationPreferences>(`${environment.apiBaseUrl}/account/profile/preferences`).subscribe((p) => {
+          this.newsletterSubscribed.set(p.newsletterSubscribed);
+          this.abandonedCartEmailOptOut.set(p.abandonedCartEmailOptOut);
+        });
+      }
+    });
+  }
+
+  toggleNewsletter(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.updatePreferences({ newsletterSubscribed: checked, abandonedCartEmailOptOut: this.abandonedCartEmailOptOut() });
+  }
+
+  /** The switch reads "Remind me...", so it's the inverse of the stored opt-out flag. */
+  toggleCartReminder(event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.updatePreferences({ newsletterSubscribed: this.newsletterSubscribed(), abandonedCartEmailOptOut: !checked });
+  }
+
+  clearStockAlerts(): void {
+    this.clearingAlerts.set(true);
+    this.http.delete(`${environment.apiBaseUrl}/account/profile/preferences/stock-alerts`).subscribe({
+      next: () => {
+        this.clearingAlerts.set(false);
+        this.stockAlertCount.set(0);
+        this.toastr.success('Stock alerts cleared.');
+      },
+      error: () => {
+        this.clearingAlerts.set(false);
+        this.toastr.error('Could not clear stock alerts. Please try again.');
       }
     });
   }

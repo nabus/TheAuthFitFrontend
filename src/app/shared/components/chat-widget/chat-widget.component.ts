@@ -99,6 +99,12 @@ const GREETING: ChatTurn = {
             <i class="bi bi-send"></i>
           </button>
         </form>
+
+        <div class="tfa-chat-whatsapp text-center py-2">
+          <a [href]="whatsAppUrl" target="_blank" rel="noopener" class="small">
+            <i class="bi bi-whatsapp me-1"></i>Still need help? Chat with us on WhatsApp
+          </a>
+        </div>
       </div>
     }
 
@@ -157,6 +163,14 @@ const GREETING: ChatTurn = {
     .tfa-chat-typing span:nth-child(3) { animation-delay: 0.4s; }
     @keyframes tfa-chat-blink { 0%, 80%, 100% { opacity: 0.4; } 40% { opacity: 1; } }
     .tfa-chat-input { border-top: 1px solid #eee; }
+    .tfa-chat-whatsapp {
+      border-top: 1px solid #eee;
+      background: #fbfcff;
+    }
+    .tfa-chat-whatsapp a {
+      color: #25D366; font-weight: 600; text-decoration: none;
+    }
+    .tfa-chat-whatsapp a:hover { text-decoration: underline; }
     .tfa-chat-send {
       background: var(--tp-theme-primary, #0989FF); color: #fff; border: none;
     }
@@ -173,6 +187,12 @@ export class ChatWidgetComponent {
   draft = signal('');
   loading = signal(false);
   error = signal<string | null>(null);
+
+  // Shown persistently rather than only after a failed/unresolved bot reply - a reliable
+  // "can't help with this" signal would need the model itself to flag it, which isn't worth
+  // the added prompt complexity/risk for what's really just an always-available escape hatch.
+  readonly whatsAppUrl =
+    'https://wa.me/919762790868?text=' + encodeURIComponent('Hi, I need some help with my order on The Auth Fit.');
 
   toggle(): void {
     this.open.update((v) => !v);

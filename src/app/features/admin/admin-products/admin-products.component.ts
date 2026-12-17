@@ -19,6 +19,7 @@ interface ImageForm {
   width?: number; height?: number;
 }
 interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: number; variantSku: string; priceOverride?: number; stockQty: number; reorderLevel: number; allowPreorder?: boolean; preorderEta?: string; }
+interface PairingRow { productId: string; name: string; sku: string; thumbUrl?: string; isActive: boolean; }
 
 /**
  * Add AND edit products - sizes/colors come from master data (lookup values), not free
@@ -147,6 +148,44 @@ interface VariantForm { id?: string; sizeLookupId?: number; colorLookupId?: numb
         </div>
       }
       <button class="btn btn-sm tfa-btn-outline mb-3" (click)="addVariant()">+ Add variant</button>
+
+      @if (editingId) {
+        <hr class="tfa-stitch-divider" />
+        <h3 class="fs-6">Frequently bought together <span class="text-muted small fw-normal">(up to 3, hand-picked)</span></h3>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          @for (pr of pairings; track pr.productId) {
+            <div class="border rounded-3 p-2 d-flex align-items-center gap-2" style="min-width:220px;">
+              @if (pr.thumbUrl) { <img [src]="pr.thumbUrl" style="width:40px; height:40px; object-fit:cover; border-radius:4px;" /> }
+              <div class="flex-fill">
+                <div class="small fw-semibold">{{ pr.name }}</div>
+                <div class="small text-muted">{{ pr.sku }}@if (!pr.isActive) { <span class="text-danger"> &middot; inactive</span> }</div>
+              </div>
+              <button type="button" class="btn btn-sm text-danger" (click)="removePairing(pr.productId)">&times;</button>
+            </div>
+          } @empty {
+            <p class="text-muted small mb-0">No pairings set yet.</p>
+          }
+        </div>
+        @if (pairings.length < 3) {
+          <div class="position-relative mb-2" style="max-width:400px;">
+            <input class="form-control form-control-sm" placeholder="Search products to pair..."
+                   [ngModel]="pairingSearchTerm()" (ngModelChange)="onPairingSearchChange($event)" />
+            @if (pairingSearchResults().length > 0) {
+              <div class="border rounded-3 bg-white shadow-sm position-absolute w-100" style="z-index:10; max-height:220px; overflow-y:auto;">
+                @for (r of pairingSearchResults(); track r.id) {
+                  <div class="p-2 small" style="cursor:pointer;" (click)="addPairing(r)">
+                    {{ r.name }} <span class="text-muted">({{ r.sku }})</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+        @if (pairingsError()) { <p class="text-danger small">{{ pairingsError() }}</p> }
+        <button type="button" class="btn btn-sm tfa-btn-outline mb-3" [disabled]="savingPairings()" (click)="savePairings()">
+          {{ savingPairings() ? 'Saving...' : 'Save pairings' }}
+        </button>
+      }
 
       @if (saveError()) { <p class="text-danger small">{{ saveError() }}</p> }
       <div class="d-flex gap-2">
@@ -285,6 +324,13 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   images: ImageForm[] = [];
   variants: VariantForm[] = [];
 
+  pairings: PairingRow[] = [];
+  pairingSearchTerm = signal('');
+  pairingSearchResults = signal<{ id: string; name: string; sku: string }[]>([]);
+  savingPairings = signal(false);
+  pairingsError = signal('');
+  private pairingSearchDebounce: ReturnType<typeof setTimeout> | undefined;
+
   form = {
     sku: '', name: '', slug: '', description: '',
     brandId: undefined as number | undefined, categoryIds: [] as number[],
@@ -308,7 +354,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy(): void { clearTimeout(this.searchDebounce); }
+  ngOnDestroy(): void { clearTimeout(this.searchDebounce); clearTimeout(this.pairingSearchDebounce); }
 
   onSearchChange(value: string): void {
     this.searchTerm.set(value);
@@ -369,6 +415,11 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       }));
       this.showForm = true;
       this.saveError.set('');
+      this.pairings = [];
+      this.pairingSearchTerm.set('');
+      this.pairingSearchResults.set([]);
+      this.pairingsError.set('');
+      this.http.get<PairingRow[]>(`${environment.apiBaseUrl}/admin/products/${id}/pairings`).subscribe((r) => { this.pairings = r; });
     });
   }
 
@@ -386,6 +437,10 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     };
     this.images = [];
     this.variants = [];
+    this.pairings = [];
+    this.pairingSearchTerm.set('');
+    this.pairingSearchResults.set([]);
+    this.pairingsError.set('');
   }
 
   toggleCategory(categoryId: number): void {
@@ -471,6 +526,48 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.saving.set(false);
         this.saveError.set(err?.error?.message || 'Could not save product. Check required fields.');
+      }
+    });
+  }
+
+  onPairingSearchChange(value: string): void {
+    this.pairingSearchTerm.set(value);
+    clearTimeout(this.pairingSearchDebounce);
+    if (!value.trim()) { this.pairingSearchResults.set([]); return; }
+    this.pairingSearchDebounce = setTimeout(() => {
+      const params = new HttpParams().set('search', value.trim()).set('page', 1).set('pageSize', 8);
+      this.http.get<{ items: AdminProductRow[] }>(`${environment.apiBaseUrl}/admin/products`, { params }).subscribe((r) => {
+        const alreadyPaired = new Set(this.pairings.map((p) => p.productId));
+        this.pairingSearchResults.set(
+          r.items.filter((p) => p.id !== this.editingId && !alreadyPaired.has(p.id))
+            .map((p) => ({ id: p.id, name: p.name, sku: p.sku }))
+        );
+      });
+    }, 300);
+  }
+
+  addPairing(result: { id: string; name: string; sku: string }): void {
+    if (this.pairings.length >= 3 || this.pairings.some((p) => p.productId === result.id)) return;
+    this.pairings.push({ productId: result.id, name: result.name, sku: result.sku, isActive: true });
+    this.pairingSearchTerm.set('');
+    this.pairingSearchResults.set([]);
+  }
+
+  removePairing(productId: string): void {
+    this.pairings = this.pairings.filter((p) => p.productId !== productId);
+  }
+
+  savePairings(): void {
+    if (!this.editingId) return;
+    this.savingPairings.set(true);
+    this.pairingsError.set('');
+    this.http.put(`${environment.apiBaseUrl}/admin/products/${this.editingId}/pairings`, {
+      pairedProductIds: this.pairings.map((p) => p.productId)
+    }).subscribe({
+      next: () => this.savingPairings.set(false),
+      error: (err) => {
+        this.savingPairings.set(false);
+        this.pairingsError.set(err?.error?.message ?? 'Could not save pairings. Please try again.');
       }
     });
   }
