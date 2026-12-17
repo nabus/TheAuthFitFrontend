@@ -115,6 +115,7 @@ export const routes: Routes = [
       { path: 'blog/new', loadComponent: () => import('./features/admin/admin-blog-editor/admin-blog-editor.component').then(m => m.AdminBlogEditorComponent) },
       { path: 'blog/:id/edit', loadComponent: () => import('./features/admin/admin-blog-editor/admin-blog-editor.component').then(m => m.AdminBlogEditorComponent) },
       { path: 'orders', loadComponent: () => import('./features/admin/admin-orders/admin-orders.component').then(m => m.AdminOrdersComponent) },
+      { path: 'shipments', loadComponent: () => import('./features/admin/admin-shipments/admin-shipments.component').then(m => m.AdminShipmentsComponent) },
       { path: 'users', loadComponent: () => import('./features/admin/admin-users/admin-users.component').then(m => m.AdminUsersComponent) },
       { path: 'users/:id/orders', loadComponent: () => import('./features/admin/admin-user-orders/admin-user-orders.component').then(m => m.AdminUserOrdersComponent) },
       { path: 'returns', loadComponent: () => import('./features/admin/admin-returns/admin-returns.component').then(m => m.AdminReturnsComponent) },

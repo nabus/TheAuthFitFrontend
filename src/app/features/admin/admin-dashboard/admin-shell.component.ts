@@ -58,6 +58,9 @@ import { AdminNotificationBarComponent } from './admin-notification-bar.componen
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/orders" routerLinkActive="is-active">
           <i class="bi bi-receipt me-2"></i>Orders
         </a>
+        <a class="tfa-admin-nav-link" routerLink="/secure-admin/shipments" routerLinkActive="is-active">
+          <i class="bi bi-truck me-2"></i>Shipments
+        </a>
         <a class="tfa-admin-nav-link" routerLink="/secure-admin/users" routerLinkActive="is-active">
           <i class="bi bi-person-lines-fill me-2"></i>Users
         </a>
