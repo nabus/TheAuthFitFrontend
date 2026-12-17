@@ -69,9 +69,17 @@ interface ApplyCouponResponse { valid: boolean; message?: string; discountAmount
                 <span class="text-muted">Discount</span><span class="text-success">-&#8377;{{ discount() }}</span>
               </div>
             }
-            <div class="d-flex justify-content-between mb-3">
-              <span class="text-muted">Shipping</span><span class="text-success">Free</span>
+            <div class="d-flex justify-content-between mb-1">
+              <span class="text-muted"><i class="bi bi-truck me-1"></i>Shipping</span>
+              @if (shippingFee() === 0) {
+                <span class="text-success">Free</span>
+              } @else {
+                <span>&#8377;{{ shippingFee() }}</span>
+              }
             </div>
+            @if (shippingFee() > 0) {
+              <p class="small text-muted mb-3">Orders of &#8377;{{ freeShippingThreshold }} or less have a &#8377;{{ shippingFee() }} shipping charge.</p>
+            }
             <hr class="tfa-stitch-divider" />
             <div class="d-flex justify-content-between fw-bold fs-5 mb-4">
               <span>Estimated total</span><span>&#8377;{{ estimatedTotal() }}</span>
@@ -102,12 +110,23 @@ export class CartComponent implements OnInit {
     couponValid = signal(false);
     discount = signal(0);
 
-    // Shipping is always free, and product prices already include GST - so the estimate here
-    // is simply subtotal minus discount, matching OrdersController.ComputePricing on the backend.
+    // Matches OrdersController.ComputePricing's ShippingThreshold/ShippingFeeAmount exactly -
+    // checked against the raw cart subtotal, before the coupon discount above, same reasoning
+    // as the backend: a coupon stacked just to dip under the threshold shouldn't also dodge
+    // the shipping fee. Only a subtotal strictly GREATER than the threshold ships free.
+    readonly freeShippingThreshold = 649;
+    readonly flatShippingFee = 49;
+    shippingFee = computed(() => {
+        const subtotal = this.cart.summary()?.subtotal ?? 0;
+        return subtotal > this.freeShippingThreshold ? 0 : this.flatShippingFee;
+    });
+
+    // Product prices already include GST, so the estimate here is subtotal minus discount plus
+    // the shipping fee above - matching OrdersController.ComputePricing's own Total formula.
     estimatedTotal = computed(() => {
         const summary = this.cart.summary();
         if (!summary) return 0;
-        return Math.max(0, summary.subtotal - this.discount());
+        return Math.max(0, summary.subtotal - this.discount()) + this.shippingFee();
     });
 
     ngOnInit(): void { this.cart.refresh().subscribe(); }

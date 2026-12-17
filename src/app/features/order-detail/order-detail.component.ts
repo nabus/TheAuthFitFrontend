@@ -154,7 +154,14 @@ interface OrderDetail {
             @if (o.discountAmount > 0) {
               <div class="d-flex justify-content-between mb-1 text-success"><span>Discount</span><span>-&#8377;{{ o.discountAmount | number:'1.2-2' }}</span></div>
             }
-            <div class="d-flex justify-content-between mb-2"><span>Shipping</span><span class="text-success">Free</span></div>
+            <div class="d-flex justify-content-between mb-2">
+              <span><i class="bi bi-truck me-1"></i>Shipping</span>
+              @if (o.shippingFee > 0) {
+                <span>&#8377;{{ o.shippingFee | number:'1.2-2' }}</span>
+              } @else {
+                <span class="text-success">Free</span>
+              }
+            </div>
             <hr class="my-2" />
             <div class="d-flex justify-content-between fw-bold"><span>Total</span><span>&#8377;{{ o.totalAmount | number:'1.2-2' }}</span></div>
             <div class="text-muted small mt-2">Payment: {{ o.paymentStatus }}</div>

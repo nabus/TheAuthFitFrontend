@@ -225,7 +225,15 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
             <span class="text-success">Gift card</span>
             <span class="text-end text-success">-&#8377;{{ q.giftCardAmountRedeemed | number:'1.2-2' }}</span>
           }
-          <span>Shipping</span><span class="text-end text-success">Free</span>
+          <span><i class="bi bi-truck me-1"></i>Shipping</span>
+          @if (q.shipping > 0) {
+            <span class="text-end">&#8377;{{ q.shipping | number:'1.2-2' }}</span>
+          } @else {
+            <span class="text-end text-success">Free</span>
+          }
+          @if (q.shipping > 0) {
+            <span class="small text-muted" style="grid-column: 1 / -1;">Orders of &#8377;649 or less have a &#8377;49 shipping charge.</span>
+          }
           <hr class="my-2" style="grid-column: 1 / -1;" />
           <span class="fw-bold">Total</span><span class="text-end fw-bold">&#8377;{{ q.total | number:'1.2-2' }}</span>
         </div>
