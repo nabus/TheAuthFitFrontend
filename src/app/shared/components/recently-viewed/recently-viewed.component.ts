@@ -15,24 +15,26 @@ import { RecentlyViewedService } from '../../../core/services/recently-viewed.se
   template: `
   @if (items().length > 0) {
     <section class="tfa-rv">
-      <h2 class="tfa-rv-title">Recently viewed</h2>
-      <div class="tfa-rv-row">
-        @for (p of items(); track p.id) {
-          <a [routerLink]="['/product', p.slug]" class="tfa-rv-card">
-            <div class="tfa-rv-media">
-              @if (p.primaryImageUrl) { <img [src]="p.primaryImageUrl" [alt]="p.name" /> }
-            </div>
-            <p class="tfa-rv-name">{{ p.name }}</p>
-            <p class="tfa-rv-price">
-              @if (p.discountPrice) {
-                <span class="tfa-rv-price-old">&#8377;{{ p.price }}</span>
-                <span>&#8377;{{ p.discountPrice }}</span>
-              } @else {
-                <span>&#8377;{{ p.price }}</span>
-              }
-            </p>
-          </a>
-        }
+      <div class="container">
+        <h2 class="tfa-rv-title">Recently viewed</h2>
+        <div class="tfa-rv-row">
+          @for (p of items(); track p.id) {
+            <a [routerLink]="['/product', p.slug]" class="tfa-rv-card">
+              <div class="tfa-rv-media">
+                @if (p.primaryImageUrl) { <img [src]="p.primaryImageUrl" [alt]="p.name" /> }
+              </div>
+              <p class="tfa-rv-name">{{ p.name }}</p>
+              <p class="tfa-rv-price">
+                @if (p.discountPrice) {
+                  <span class="tfa-rv-price-old">&#8377;{{ p.price }}</span>
+                  <span>&#8377;{{ p.discountPrice }}</span>
+                } @else {
+                  <span>&#8377;{{ p.price }}</span>
+                }
+              </p>
+            </a>
+          }
+        </div>
       </div>
     </section>
   }
