@@ -320,10 +320,7 @@ const ADDRESS_TYPES = ['Home', 'Work', 'Other'] as const;
       }
       .tfa-signout-desktop { display: none; }
       .tfa-account-actions {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        padding-bottom: 0.25rem;
-        margin: 0 -1px;
+        flex-wrap: wrap;
       }
       .tfa-account-btn { font-size: 0.8rem; padding: 0.35rem 0.6rem; }
       .tfa-account-btn i { font-size: 0.85em; }
