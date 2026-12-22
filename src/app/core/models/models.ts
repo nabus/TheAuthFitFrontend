@@ -70,6 +70,9 @@ export interface ProductDetail {
   /** Free text, e.g. "95% Cotton, 5% Elastane - Machine wash cold" - shown in its own
    * "Fabric & Care" section near the description. Undefined/empty hides that section. */
   fabricDetails?: string;
+  /** Undefined when the product has no visible reviews yet - see ProductsController.GetBySlug. */
+  averageRating?: number;
+  reviewCount?: number;
 }
 
 export interface CartItem {

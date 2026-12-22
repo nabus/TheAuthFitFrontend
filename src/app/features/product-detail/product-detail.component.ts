@@ -138,20 +138,50 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
               </div>
               <h3 class="tp-product-details-title">{{ p.name }}</h3>
 
-              <div class="tp-product-details-price-wrapper mb-20">
+              <div class="d-flex align-items-baseline flex-wrap gap-2 tp-product-details-price-wrapper mb-20">
                 @if (activePrice(); as price) {
                   <span class="tp-product-details-price new-price">&#8377;{{ price }}</span>
+                }
+                @if (p.reviewCount) {
+                  <a (click)="scrollToReviews($event)" href="#tfa-reviews" class="tfa-pd-rating">
+                    <span class="tfa-pd-stars">
+                      @for (i of [1,2,3,4,5]; track i) {
+                        <i [class]="i <= roundedRating(p.averageRating) ? 'bi bi-star-fill' : 'bi bi-star'"></i>
+                      }
+                    </span>
+                    <span class="tfa-pd-rating-count">{{ p.reviewCount }} review{{ p.reviewCount === 1 ? '' : 's' }}</span>
+                  </a>
                 }
               </div>
 
               <p>{{ p.description }}</p>
 
-              @if (p.fabricDetails) {
-                <div class="tfa-fabric-details rounded-3 p-3 mb-20">
-                  <h4 class="fs-6 mb-1"><i class="bi bi-stars me-1"></i>Fabric &amp; Care</h4>
-                  <p class="small text-muted mb-0">{{ p.fabricDetails }}</p>
+              <div class="tfa-pd-accordion mb-20">
+                @if (p.fabricDetails) {
+                  <div class="tfa-pd-accordion-item">
+                    <button type="button" class="tfa-pd-accordion-trigger" (click)="toggleSection('fabric')">
+                      <span><i class="bi bi-stars me-2"></i>Fabric &amp; care</span>
+                      <i class="bi" [class.bi-chevron-down]="openSection() !== 'fabric'" [class.bi-chevron-up]="openSection() === 'fabric'"></i>
+                    </button>
+                    @if (openSection() === 'fabric') {
+                      <p class="tfa-pd-accordion-body">{{ p.fabricDetails }}</p>
+                    }
+                  </div>
+                }
+                <div class="tfa-pd-accordion-item">
+                  <button type="button" class="tfa-pd-accordion-trigger" (click)="toggleSection('shipping')">
+                    <span><i class="bi bi-box-seam me-2"></i>Shipping &amp; returns</span>
+                    <i class="bi" [class.bi-chevron-down]="openSection() !== 'shipping'" [class.bi-chevron-up]="openSection() === 'shipping'"></i>
+                  </button>
+                  @if (openSection() === 'shipping') {
+                    <p class="tfa-pd-accordion-body">
+                      Free shipping on qualifying orders - see the <a routerLink="/shipping-policy">shipping policy</a> for details.
+                      Not the right fit? Request a return within 7 days of delivery - see our
+                      <a routerLink="/returns-policy">returns &amp; refunds policy</a>.
+                    </p>
+                  }
                 </div>
-              }
+              </div>
 
               <!-- color swatches: theme's real variation UI -->
               @if (colorOptions().length) {
@@ -197,8 +227,8 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
                     </div>
                   </div>
                   @if (sizeFitHint(); as hint) {
-                    <p class="small text-muted mt-1 mb-0">
-                      <i class="bi bi-info-circle me-1"></i>
+                    <p class="tfa-pd-fit-hint mt-2 mb-0">
+                      <i class="bi bi-info-circle-fill me-1"></i>
                       @if (hint === 'RUNS_SMALL') { Customers say this runs small - consider sizing up. }
                       @else { Customers say this runs large - consider sizing down. }
                     </p>
@@ -295,6 +325,11 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
                     {{ buyingNow() ? 'Please wait...' : (selectedVariant()?.stockQty === 0 && selectedVariant()?.allowPreorder) ? 'Pre-order now' : 'Buy Now' }}
                   </button>
                 </div>
+                <p class="tfa-pd-trust-line">
+                  <i class="bi bi-truck"></i> Free shipping on qualifying orders
+                  <span class="tfa-pd-trust-dot">&middot;</span>
+                  <i class="bi bi-arrow-return-left"></i> Easy 7-day returns
+                </p>
               </div>
             </div>
           </div>
@@ -308,7 +343,9 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
     <tfa-recently-viewed [excludeId]="p.id"></tfa-recently-viewed>
 
     <!-- verified-buyer ratings & reviews -->
-    <tfa-product-reviews [slug]="p.slug"></tfa-product-reviews>
+    <div id="tfa-reviews">
+      <tfa-product-reviews [slug]="p.slug"></tfa-product-reviews>
+    </div>
 
     <!-- pre-purchase Q&A: no purchase required to ask, unlike reviews above -->
     <tfa-product-qa [slug]="p.slug"></tfa-product-qa>
@@ -385,12 +422,74 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
   }
   `,
   styles: [`
-    /* A tinted block with a left accent bar - distinct enough from the plain description text
-       above it to read as a highlighted callout, not just another paragraph. */
-    .tfa-fabric-details {
-      background: var(--tp-theme-bg, #F7F5F0);
-      border-left: 3px solid var(--tp-theme-primary, #0989FF);
+    /* A little more weight/tightness on the title than the theme default, so it reads as a
+       real headline rather than matching the body copy below it at a bigger size. */
+    .tp-product-details-title {
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.15;
     }
+
+    /* Star rating + review count, sitting next to the price. A plain link (not a button) since
+       its one job is to jump down to the reviews section already on this page. */
+    .tfa-pd-rating {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--tfa-ink, #1C1B17);
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .tfa-pd-rating:hover { text-decoration: underline; }
+    .tfa-pd-stars { color: var(--tfa-moss, #4A5A3F); font-size: 0.85rem; letter-spacing: 1px; }
+    .tfa-pd-rating-count { font-size: 0.85rem; color: #6b6a62; }
+
+    /* Collapsible Fabric & care / Shipping & returns rows - plain hairline dividers (no card,
+       no shadow), so this reads as a quiet information block rather than another UI widget. */
+    .tfa-pd-accordion { border-top: 1px solid var(--tfa-line, #D9D3C5); }
+    .tfa-pd-accordion-item { border-bottom: 1px solid var(--tfa-line, #D9D3C5); }
+    .tfa-pd-accordion-trigger {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: none;
+      border: none;
+      padding: 0.85rem 0;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--tfa-ink, #1C1B17);
+      cursor: pointer;
+    }
+    .tfa-pd-accordion-body {
+      font-size: 0.88rem;
+      color: #6b6a62;
+      margin: 0 0 0.9rem;
+      max-width: 60ch;
+    }
+
+    /* The size-fit note promoted from a plain muted line to a tinted chip, so it reads as a
+       surfaced insight (from real exchange data) rather than fine print easy to miss. */
+    .tfa-pd-fit-hint {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--tfa-moss, #4A5A3F);
+      background: var(--tfa-canvas, #F3F1EB);
+      border-radius: 20px;
+      padding: 5px 12px;
+    }
+
+    .tfa-pd-trust-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: #6b6a62;
+      margin: 10px 0 0;
+    }
+    .tfa-pd-trust-dot { color: var(--tfa-line, #D9D3C5); padding: 0 2px; }
     /* Buy Now sits to the right of Add To Cart, filled dark (same base theme button, which is
        outlined/light by default) so the pair reads as "secondary action / primary action" -
        Buy Now is the one most shoppers want, so it gets the stronger, already-dark styling and
@@ -528,6 +627,9 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
   /** "RUNS_SMALL" | "RUNS_LARGE" | null - see ProductsController.SizeFitHint for how/when this
    * is populated; null (including while the request is in flight) just shows nothing. */
   sizeFitHint = signal<string | null>(null);
+  /** Which of the "Fabric & care" / "Shipping & returns" accordion rows is expanded - only
+   * one open at a time, null means both collapsed (the default, so the page opens short). */
+  openSection = signal<'fabric' | 'shipping' | null>(null);
   activeIndex = signal(0);
   selectedColorId = signal<number | null>(null);
   selectedSize = signal<string | null>(null);
@@ -815,6 +917,26 @@ export class ProductDetailComponent implements OnInit, OnDestroy {
       next: (sessionId) => { this.buyingNow.set(false); this.router.navigate(['/checkout'], { queryParams: { buyNowSession: sessionId } }); },
       error: () => { this.buyingNow.set(false); this.toastr.error('Could not start checkout'); }
     });
+  }
+
+  /** Collapses the open accordion row if it's already open, otherwise opens the clicked one -
+   * only one of Fabric & care / Shipping & returns is ever expanded at a time. */
+  toggleSection(section: 'fabric' | 'shipping'): void {
+    this.openSection.set(this.openSection() === section ? null : section);
+  }
+
+  /** Nearest whole number of filled stars for the average-rating display - undefined/0 reads
+   * as no stars filled rather than throwing on Math.round(undefined). */
+  roundedRating(average?: number): number {
+    return average ? Math.round(average) : 0;
+  }
+
+  /** The review count next to the price is a same-page jump to the reviews section further
+   * down, not a real navigation - preventDefault keeps the '#tfa-reviews' href from also
+   * changing the router's state. */
+  scrollToReviews(event: Event): void {
+    event.preventDefault();
+    document.getElementById('tfa-reviews')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   /** Subscribes the shopper to a back-in-stock alert for this out-of-stock variant - see
