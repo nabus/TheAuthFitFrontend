@@ -78,6 +78,10 @@ import { RecentlyViewedComponent } from '../../shared/components/recently-viewed
       </div>
     </section>
 
+    <section class="tfa-section">
+      <tfa-recently-viewed></tfa-recently-viewed>
+    </section>
+
     <section class="tfa-refer-banner">
       <div class="tfa-refer-inner">
         <i class="bi bi-gift tfa-refer-icon"></i>
@@ -99,10 +103,6 @@ import { RecentlyViewedComponent } from '../../shared/components/recently-viewed
           </div>
         </div>
       }
-    </section>
-
-    <section class="tfa-section">
-      <tfa-recently-viewed></tfa-recently-viewed>
     </section>
   </main>
   `,
