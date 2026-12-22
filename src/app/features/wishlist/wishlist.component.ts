@@ -85,17 +85,30 @@ export class WishlistComponent implements OnInit {
     this.items.update((list) => list.filter((i) => i.productId !== productId));
   }
 
-  /** Fetches the share link once, shows it inline, and copies it to the clipboard - a second
-   * click (once shareUrl is already set) just re-copies rather than re-fetching, since the
-   * link is deterministic and won't have changed. */
+  /** Fetches the share link once, shows it inline, and hands off to the OS's native share
+   * sheet (the thing that lists WhatsApp, Messages, etc. as installed apps) via the Web Share
+   * API - same pattern as product-detail's share button. Browsers without Web Share support
+   * (most desktop browsers) fall back to copying the link to the clipboard instead. A second
+   * click (once shareUrl is already set) re-uses the cached link rather than re-fetching,
+   * since the link is deterministic and won't have changed. */
   share(): void {
     if (this.shareUrl()) {
-      this.copyToClipboard(this.shareUrl()!);
+      this.shareVia(this.shareUrl()!);
       return;
     }
     this.wishlistSvc.getShareLink().subscribe({
-      next: (link) => { this.shareUrl.set(link.url); this.copyToClipboard(link.url); }
+      next: (link) => { this.shareUrl.set(link.url); this.shareVia(link.url); }
     });
+  }
+
+  private shareVia(url: string): void {
+    if (navigator.share) {
+      navigator.share({ title: 'My wishlist on The Auth Fit', text: "Take a look at what I've saved", url }).catch(() => {
+        // User backed out of the native share sheet, or the browser blocked it - nothing to do.
+      });
+      return;
+    }
+    this.copyToClipboard(url);
   }
 
   private copyToClipboard(url: string): void {
