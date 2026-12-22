@@ -40,7 +40,8 @@ interface OrderDetail {
         <div class="d-flex align-items-center gap-2">
           @if (o.paymentStatus === 'SUCCESS') {
             <button class="tp-btn tp-btn-border py-2 px-4" [disabled]="downloadingInvoice()" (click)="downloadInvoice()">
-              {{ downloadingInvoice() ? 'Preparing...' : 'Download invoice' }}
+              @if (!downloadingInvoice()) { <i class="bi bi-download me-1"></i> }
+              {{ downloadingInvoice() ? 'Preparing...' : 'Invoice' }}
             </button>
           }
           <button class="tp-btn tp-btn-border py-2 px-4" [disabled]="reordering()" (click)="reorder()">
@@ -53,7 +54,7 @@ interface OrderDetail {
           }
           @if (o.status === 'PENDING_PAYMENT' || o.status === 'PAID' || o.status === 'PACKED') {
             @if (!confirmingCancel()) {
-              <button class="tp-btn tp-btn-border py-2 px-4" (click)="confirmingCancel.set(true)">Cancel order</button>
+              <button class="tp-btn tp-btn-border py-2 px-4" (click)="confirmingCancel.set(true)"><i class="bi bi-x-circle me-1"></i> Cancel</button>
             } @else {
               <div class="d-flex align-items-center gap-2">
                 <span class="small text-muted">Cancel this order?</span>
