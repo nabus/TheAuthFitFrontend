@@ -37,7 +37,7 @@ type Step = 'DETAILS' | 'VERIFY';
           <div class="form-text">Adding your email gets you invoices and order updates in your inbox too.</div>
         </div>
         @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!fullName || !phone || sending()">
+        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!fullName || !isPhoneValid() || sending()">
           {{ sending() ? 'Sending...' : 'Send OTP via SMS' }}
         </button>
       </form>
@@ -102,11 +102,17 @@ export class SignupComponent implements OnDestroy {
 
   // See login.component.ts: each step is now a real <form> so Enter submits it.
   onDetailsSubmit(): void {
-    if (this.fullName && this.phone && !this.sending()) this.sendOtp();
+    if (this.fullName && this.isPhoneValid() && !this.sending()) this.sendOtp();
   }
 
   onVerifySubmit(): void {
     if (this.code) this.verify();
+  }
+
+  /** True once `phone` is a complete, validly-formatted number as emitted by tfa-phone-input
+   * (currently always "+91" + 10 digits, since India is the only selectable country). */
+  isPhoneValid(): boolean {
+    return /^\+91[6-9]\d{9}$/.test(this.phone);
   }
 
   sendOtp(): void {

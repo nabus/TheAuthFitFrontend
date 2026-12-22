@@ -77,6 +77,10 @@ interface PairingRow { productId: string; name: string; sku: string; thumbUrl?: 
         <div class="col-md-4"><input class="form-control" type="number" placeholder="Base price (₹)" [(ngModel)]="form.basePrice" /></div>
         <div class="col-md-4"><input class="form-control" type="number" placeholder="Discount price (₹, optional)" [(ngModel)]="form.discountPrice" /></div>
         <div class="col-md-4"><input class="form-control" type="number" placeholder="GST %" [(ngModel)]="form.gstPercent" /></div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Weight (kg) <span class="text-muted">(optional - leave blank to use the default shipping-weight estimate)</span></label>
+          <input class="form-control" type="number" step="0.01" min="0" placeholder="e.g. 0.3" [(ngModel)]="form.weightKg" />
+        </div>
       </div>
 
       <hr class="tfa-stitch-divider" />
@@ -336,7 +340,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   private pairingSearchDebounce: ReturnType<typeof setTimeout> | undefined;
 
   form = {
-    sku: '', name: '', slug: '', description: '', fabricDetails: '',
+    sku: '', name: '', slug: '', description: '', fabricDetails: '', weightKg: null as number | null,
     brandId: undefined as number | undefined, categoryIds: [] as number[],
     basePrice: 0, discountPrice: undefined as number | undefined, gstPercent: 5
   };
@@ -403,7 +407,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
     this.http.get<any>(`${environment.apiBaseUrl}/admin/products/${id}`).subscribe((p) => {
       this.editingId = id;
       this.form = {
-        sku: p.sku, name: p.name, slug: p.slug, description: p.description ?? '', fabricDetails: p.fabricDetails ?? '',
+        sku: p.sku, name: p.name, slug: p.slug, description: p.description ?? '', fabricDetails: p.fabricDetails ?? '', weightKg: p.weightKg ?? null,
         brandId: p.brandId ?? undefined, categoryIds: p.categoryIds ?? [],
         basePrice: p.basePrice, discountPrice: p.discountPrice ?? undefined, gstPercent: p.gstPercent
       };
@@ -435,7 +439,7 @@ export class AdminProductsComponent implements OnInit, OnDestroy {
   private resetForm(): void {
     this.editingId = null;
     this.form = {
-      sku: '', name: '', slug: '', description: '', fabricDetails: '',
+      sku: '', name: '', slug: '', description: '', fabricDetails: '', weightKg: null as number | null,
       brandId: undefined, categoryIds: [],
       basePrice: 0, discountPrice: undefined, gstPercent: 5
     };

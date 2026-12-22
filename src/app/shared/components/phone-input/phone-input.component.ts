@@ -1,8 +1,15 @@
 import { Component, OnInit, forwardRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, NG_VALUE_ACCESSOR, ControlValueAccessor } from '@angular/forms';
+import {
+  FormsModule, NG_VALUE_ACCESSOR, NG_VALIDATORS, ControlValueAccessor, Validator,
+  AbstractControl, ValidationErrors
+} from '@angular/forms';
 import { CountryService } from '../../../core/services/country.service';
 import { Country } from '../../../core/models/models';
+
+// 10 digits, first digit 6-9 - the valid range for an Indian mobile number (landline/other
+// numbers use different lengths/prefixes and aren't accepted here).
+const INDIA_MOBILE_PATTERN = /^[6-9]\d{9}$/;
 
 /**
  * Country-code + local-number phone input, used on Signup, Login, and anywhere else a
@@ -19,6 +26,10 @@ import { Country } from '../../../core/models/models';
     provide: NG_VALUE_ACCESSOR,
     useExisting: forwardRef(() => PhoneInputComponent),
     multi: true
+  }, {
+    provide: NG_VALIDATORS,
+    useExisting: forwardRef(() => PhoneInputComponent),
+    multi: true
   }],
   template: `
   <div class="d-flex gap-2">
@@ -27,18 +38,23 @@ import { Country } from '../../../core/models/models';
         <option [value]="c.dialCode">{{ isoToFlag(c.isoCode) }} {{ c.dialCode }}</option>
       }
     </select>
-    <input class="form-control" type="tel" placeholder="98765 43210"
-           [(ngModel)]="localNumber" (ngModelChange)="emit()" [disabled]="disabled" />
+    <input class="form-control" type="tel" inputmode="numeric" placeholder="98765 43210" maxlength="10"
+           [(ngModel)]="localNumber" (ngModelChange)="emit()" (blur)="touched = true" [disabled]="disabled" />
   </div>
+  @if (touched && localNumber && !isValid()) {
+    <div class="small text-danger mt-1">Enter a valid 10-digit Indian mobile number (starts with 6-9).</div>
+  }
   `
 })
-export class PhoneInputComponent implements OnInit, ControlValueAccessor {
+export class PhoneInputComponent implements OnInit, ControlValueAccessor, Validator {
   private countryService = inject(CountryService);
 
   countries: Country[] = [];
   selectedDialCode = '+91';
   localNumber = '';
   disabled = false;
+  touched = false;
+  private onValidatorChange: () => void = () => {};
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -76,12 +92,31 @@ export class PhoneInputComponent implements OnInit, ControlValueAccessor {
     return String.fromCodePoint(...codePoints);
   }
 
+  /** True once the number is a complete, validly-formatted Indian mobile number. Only
+   * enforced for +91 (the one dial code selectable today - see the class doc comment);
+   * another country's number just isn't length/prefix-checked here. */
+  isValid(): boolean {
+    if (this.selectedDialCode !== '+91') return true;
+    return INDIA_MOBILE_PATTERN.test(this.localNumber);
+  }
+
   emit(): void {
-    const digitsOnly = this.localNumber.replace(/\D/g, '');
+    // Digits only, capped at 10 - an Indian mobile number is never longer than that, so
+    // anything past the 10th digit is almost certainly a typo/paste error, not a real number.
+    const digitsOnly = this.localNumber.replace(/\D/g, '').slice(0, 10);
+    if (digitsOnly !== this.localNumber) this.localNumber = digitsOnly;
     const full = digitsOnly ? `${this.selectedDialCode}${digitsOnly}` : '';
     this.onChange(full);
     this.onTouched();
+    this.onValidatorChange();
   }
+
+  validate(_control: AbstractControl): ValidationErrors | null {
+    if (!this.localNumber) return null; // emptiness is the host form's "required" to enforce
+    return this.isValid() ? null : { invalidIndianMobile: true };
+  }
+
+  registerOnValidatorChange(fn: () => void): void { this.onValidatorChange = fn; }
 
   writeValue(value: string): void {
     if (!value) { this.localNumber = ''; return; }

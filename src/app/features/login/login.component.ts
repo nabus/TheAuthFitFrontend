@@ -51,7 +51,7 @@ type Mode = 'OTP' | 'PASSWORD';
             <tfa-phone-input [(ngModel)]="phone" name="phone"></tfa-phone-input>
           </div>
           @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-          <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!phone || sending()">
+          <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!isPhoneValid() || sending()">
             {{ sending() ? 'Sending...' : 'Send OTP via SMS' }}
           </button>
         </form>
@@ -107,7 +107,7 @@ type Mode = 'OTP' | 'PASSWORD';
           <input class="form-control" type="password" [(ngModel)]="password" name="password" placeholder="Your password" autocomplete="current-password" />
         </div>
         @if (error()) { <p class="text-danger small">{{ error() }}</p> }
-        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!phone || !password || signingIn()">
+        <button type="submit" class="tp-btn tp-btn-2 w-100 py-3" [disabled]="!isPhoneValid() || !password || signingIn()">
           {{ signingIn() ? 'Signing in...' : 'Sign in' }}
         </button>
       </form>
@@ -164,7 +164,7 @@ export class LoginComponent implements OnDestroy {
   // shopper expects - these guard the same way the button's [disabled] already did, since a
   // native form submit (unlike a disabled button click) isn't blocked by that attribute alone.
   onPhoneSubmit(): void {
-    if (this.phone && !this.sending()) this.sendOtp();
+    if (this.isPhoneValid() && !this.sending()) this.sendOtp();
   }
 
   onVerifySubmit(): void {
@@ -176,7 +176,13 @@ export class LoginComponent implements OnDestroy {
   }
 
   onPasswordSubmit(): void {
-    if (this.phone && this.password && !this.signingIn()) this.signInWithPassword();
+    if (this.isPhoneValid() && this.password && !this.signingIn()) this.signInWithPassword();
+  }
+
+  /** True once `phone` is a complete, validly-formatted number as emitted by tfa-phone-input
+   * (currently always "+91" + 10 digits, since India is the only selectable country). */
+  isPhoneValid(): boolean {
+    return /^\+91[6-9]\d{9}$/.test(this.phone);
   }
 
   /** Switches between the OTP flow and the password flow, clearing whatever error message was
