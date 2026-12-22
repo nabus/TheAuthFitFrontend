@@ -29,7 +29,7 @@ const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-  <section id="reviews" class="pt-60 pb-95">
+  <section id="reviews" class="pt-20 pb-60">
     <div class="container">
       <h2 class="fs-3 mb-4" style="font-family: var(--tp-ff-heading);">Customer reviews</h2>
 

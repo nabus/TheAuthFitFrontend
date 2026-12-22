@@ -28,7 +28,7 @@ interface PairingItem extends ProductListItem {
   imports: [CommonModule, RouterLink, ProductCardComponent],
   template: `
   @if (items().length) {
-    <section class="pt-60 pb-60">
+    <section class="pt-20 pb-60">
       <div class="container">
         <h2 class="fs-3 mb-3">Frequently bought together</h2>
         <div class="d-flex flex-wrap gap-3">

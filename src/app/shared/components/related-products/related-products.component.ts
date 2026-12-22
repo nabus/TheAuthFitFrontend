@@ -16,7 +16,7 @@ import { environment } from '../../../../environments/environment';
   imports: [CommonModule, ProductCardComponent],
   template: `
   @if (items().length) {
-    <section class="pt-60 pb-60">
+    <section class="pt-20 pb-60">
       <div class="container">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <h2 class="fs-3 mb-0">You may also like</h2>
