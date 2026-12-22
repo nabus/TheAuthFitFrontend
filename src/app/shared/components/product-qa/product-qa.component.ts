@@ -19,7 +19,7 @@ const MAX_QUESTION_LENGTH = 500;
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-  <section id="qa" class="pt-20 pb-60">
+  <section id="qa" class="pb-60">
     <div class="container">
       <h2 class="fs-3 mb-4" style="font-family: var(--tp-ff-heading);">Questions &amp; answers</h2>
 
