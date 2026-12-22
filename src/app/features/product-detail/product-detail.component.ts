@@ -467,6 +467,13 @@ import { ProductQaComponent } from '../../shared/components/product-qa/product-q
       margin: 0 0 0.9rem;
       max-width: 60ch;
     }
+    /* The body text above is deliberately muted, but a link inside it still needs to read as
+       clickable against that same muted tone - underline plus the brand accent color, not
+       just a slightly different gray. */
+    .tfa-pd-accordion-body a {
+      color: var(--tfa-moss, #4A5A3F);
+      text-decoration: underline;
+    }
 
     /* The size-fit note promoted from a plain muted line to a tinted chip, so it reads as a
        surfaced insight (from real exchange data) rather than fine print easy to miss. */

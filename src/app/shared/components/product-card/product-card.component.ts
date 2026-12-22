@@ -104,8 +104,8 @@ import { WishlistService } from '../../../core/services/wishlist.service';
       font-size: 0.7rem;
       font-weight: 600;
       letter-spacing: 0.02em;
-      color: var(--tfa-ink, #1C1B17);
-      background: #EFC94C;
+      color: var(--tfa-canvas, #F3F1EB);
+      background: var(--tfa-ink, #1C1B17);
       padding: 0.25rem 0.55rem;
     }
     .tfa-pc-rating {
